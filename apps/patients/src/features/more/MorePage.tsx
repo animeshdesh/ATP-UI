@@ -14,7 +14,7 @@ export function MorePage() {
   usePageHeader({ title: 'More', subtitle: 'ATP Patients' });
   const users = usersNavKey(can);
   const items = [
-    ...(['availability', 'branches'] as const).filter((k) => allowed(NAV[k], can)),
+    ...(['availability', 'branches', 'billing'] as const).filter((k) => allowed(NAV[k], can)),
     ...(users ? [users] : []),
   ];
   const row =

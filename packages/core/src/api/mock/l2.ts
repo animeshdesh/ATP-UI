@@ -16,6 +16,7 @@ import type {
   RoleKey,
   Scope,
   Session,
+  UpdateMember,
 } from '../../types';
 import { ApiError } from '../errors';
 import { initials, shortName } from '../session';
@@ -48,6 +49,7 @@ export const CATALOG: PermissionDef[] = [
   P('patients.manage', 'Manage patients & requests', true, 'v2'),
   P('patients.clinical', 'Clinical notes', true, 'v2'),
   P('settings.branches.manage', 'Manage branches', false, 'v2'),
+  P('settings.billing.manage', 'Manage billing settings', false, 'v2'),
   P('inventory.manage', 'Inventory', false, 'v3'),
 ];
 
@@ -133,6 +135,9 @@ function seedMembers(roles: Role[]): Member[] {
     joinedAt: '2026-10-01T09:00:00+05:30',
     deactivatedAt: null,
     roles: [ref(roleId, roles)],
+    billName: null,
+    designation: null,
+    registrationNo: null,
   }));
 }
 
@@ -460,11 +465,10 @@ export const mockL2 = {
     return latency(m);
   },
   /** PATCH /v1/members/{id}: name needs settings.users.invite, roles settings.roles.manage. */
-  async updateMember(
-    memberId: string,
-    v: { displayName?: string; roleIds?: string[] },
-  ): Promise<Member> {
-    if (v.displayName !== undefined) require('settings.users.invite');
+  async updateMember(memberId: string, v: UpdateMember): Promise<Member> {
+    const bill = ['billName', 'designation', 'registrationNo'] as const;
+    if (v.displayName !== undefined || bill.some((k) => v[k] !== undefined))
+      require('settings.users.invite');
     if (v.roleIds !== undefined) require('settings.roles.manage');
     const m = l2.members.find((x) => x.id === memberId);
     if (!m) throw new ApiError(404, 'Member not found', 'not_found');
@@ -489,6 +493,7 @@ export const mockL2 = {
         role.memberCount = l2.members.filter((x) => x.roles.some((r) => r.id === role.id)).length;
     }
     if (v.displayName !== undefined) m.displayName = v.displayName.trim();
+    for (const k of bill) if (v[k] !== undefined) m[k] = v[k]?.trim() || null;
     return latency(m);
   },
   async listInvites(): Promise<Invite[]> {

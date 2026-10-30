@@ -1,4 +1,4 @@
-import type { ReportFile } from '@atp/core';
+import type { ReportFile } from '../types';
 
 /** Browser download of a Blob under the given filename. */
 export function download({ blob, filename }: ReportFile) {

@@ -3,6 +3,8 @@ import { Navigate, createBrowserRouter, type RouteObject } from 'react-router';
 import { AuthGate, InvitePage, LoginPage, useSession } from '@atp/core';
 import { AccountRoute } from '@/features/account/AccountRoute';
 import { AvailabilityPage } from '@/features/availability/AvailabilityPage';
+import { BillingSettingsPage } from '@/features/bills/BillingSettingsPage';
+import { VerifyPage } from '@/features/bills/VerifyPage';
 import { BookPage } from '@/features/book/BookPage';
 import { BranchesPage } from '@/features/branches/BranchesPage';
 import { BookingProvider } from '@/features/calendar/booking';
@@ -41,6 +43,8 @@ function Guard({ nav, children }: { nav: NavKey; children: ReactNode }) {
 export const routes: RouteObject[] = [
   // Public booking request: no session (A-01, D-044).
   { path: '/book', element: <BookPage /> },
+  // Public check behind a bill's QR code (D-056).
+  { path: '/verify/:token', element: <VerifyPage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/invite/:token', element: <InvitePage /> },
   { path: '/invite', element: <InvitePage /> },
@@ -92,6 +96,14 @@ export const routes: RouteObject[] = [
         element: (
           <Guard nav="branches">
             <BranchesPage />
+          </Guard>
+        ),
+      },
+      {
+        path: 'settings/billing',
+        element: (
+          <Guard nav="billing">
+            <BillingSettingsPage />
           </Guard>
         ),
       },

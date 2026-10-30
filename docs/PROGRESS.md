@@ -22,7 +22,7 @@ Screens are built ahead of the contract on the in-memory mock (D-012); an F3 lev
 | F8    | Calendar, appointment sheet, availability                                          | Claude Design, L10    | done (real API)                      |
 | F9    | Patients: list, profile, notes, visits, packages, payments; money patient picker   | Claude Design, L9/L12 | done (real API); money picker todo   |
 | F10   | Staff phone features: account, member edit, install tip, dues + plan, push         | backend L15, L16      | released 2026-11-03                  |
-| F11   | Bills: issue, share, void; Settings → Billing; /verify                             | backend L17           | on branch `bills`                    |
+| F11   | Bills: issue, share, void; Settings → Billing; /verify                             | backend L17           | rebased on main; release pending     |
 | F12   | Packages on pay later, part payments (Collect any amount)                          | backend L18           | released 2026-11-03                  |
 
 ## F0 — Design import · `done`
@@ -128,6 +128,15 @@ Release B (needs backend L15 dues + plan, L16 push):
 - [x] D-058: Write off on the appointment sheet for a completed visit with something pending (Owner, Front desk), with a confirmation; part-paid visits read "₹500 of ₹800 paid" — 2026-11-03
 - [x] Per Animesh: the Patients list shows every patient whatever branch is picked; the picker filters Calendar and Inquiries only. Payment branch chips unchanged — 2026-11-03
 
+## F11 — Bills · `done` (backend L17, D-056)
+
+- [x] Payments tab: Bills list (share or download the PDF, void with a reason) and New bill sheet (period, grouped lines, provider, diagnosis prefill, certificate + purpose); unpaid visits block it with "Collect pending" — 2026-10-30
+- [x] "Issue bill" offered after a payment or a paid completion; undoing a billed visit is refused (`visit_billed`) — 2026-10-30
+- [x] Settings → Billing (`settings.billing.manage`): header, logo, prefix, next number, line labels, certificate purpose; member edit gains name on bills, designation, registration no. — 2026-10-30
+- [x] Public `/verify/:token` (QR target): valid / void with initials only — 2026-10-30
+- [x] Share helpers moved from money to `@atp/core` (`shareOrDownload`, `download`, `canShareFiles`); mock catalog + `settings.billing.manage` (D-013) — 2026-10-30
+- [x] Tests: `features/bills/bills.test.tsx` (7); smoke-tested issue → PDF → verify → void on the local API — 2026-10-30
+
 ### How to swap a level from mock to API
 
 1. Backend publishes the level → `pnpm api:types` (root; writes `packages/core/src/api/schema.d.ts`).
@@ -161,3 +170,4 @@ Release B (needs backend L15 dues + plan, L16 push):
 | 2026-11-03 | F12 on backend L18 (D-057): Sell package with Pay now (part allowed) / Pay later; Collect any amount up to pending; package paid / part / pending on cards and the Sessions tab; Prepaid only when paid. 35 patients tests; sell, collect and payments checked at 360 px.                                                                                                                                                                                                                                                                                          | Released 2026-11-03 (`705b853`; new Collect text in the live patients bundle).                                                                                         |
 | 2026-11-03 | D-058 on backend `/write-off`: appointment sheet shows "₹X pending on this visit" with Write off (confirmation says what stays paid); part-paid rows show the paid part. 37 patients tests; sheet checked at 360 px.                                                                                                                                                                                                                                                                                                                                               | Released 2026-11-03 (`042f287`; write-off box in the live patients bundle).                                                                                            |
 | 2026-11-03 | Patients list ignores the branch picker (all patients, per Animesh); Calendar and Inquiries still follow it. 38 patients tests.                                                                                                                                                                                                                                                                                                                                                                                                                                    | Release (frontend only).                                                                                                                                               |
+| 2026-10-30 | F11 bills (backend L17, D-056): Bills on the profile's Payments tab (issue, share, void), Issue bill after payment, Settings → Billing, member bill fields, public `/verify`. Share helpers now in `@atp/core`. 40 patients + 43 money + 15 core tests; dev builds green.                                                                                                                                                                                                                                                                                          | Release with backend L17 (migration on staging + prod by Animesh); Owner fills Settings → Billing and therapists' registration numbers.                                |

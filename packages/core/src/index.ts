@@ -12,6 +12,7 @@ export * from './lib/env';
 export * from './lib/supabase';
 export * from './lib/dates';
 export * from './lib/money';
+export { canShareFiles, download, shareOrDownload } from './lib/share';
 export { useOnline } from './lib/online';
 export { isIos, isIosSafari, isStandalone } from './lib/pwa';
 export { InstallHint, InstallSteps } from './pwa/InstallHint';

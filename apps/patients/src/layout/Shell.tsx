@@ -162,6 +162,7 @@ function Sidebar({ badge }: { badge: number }) {
     allowed(NAV[k], can),
   );
   const showBranches = allowed(NAV.branches, can);
+  const showBilling = allowed(NAV.billing, can);
   const users = usersNavKey(can);
   return (
     <aside className="hidden w-[236px] flex-none flex-col border-r-2 border-divider bg-white lg:flex">
@@ -174,10 +175,11 @@ function Sidebar({ badge }: { badge: number }) {
         {main.map((k) => (
           <NavItemLink key={k} k={k} badge={k === 'inquiries' ? badge : undefined} />
         ))}
-        {(showBranches || users) && (
+        {(showBranches || showBilling || users) && (
           <div className="mx-5 mt-3.5 mb-1.5 kicker text-neutral-600">Settings</div>
         )}
         {showBranches && <NavItemLink k="branches" />}
+        {showBilling && <NavItemLink k="billing" />}
         {users && <NavItemLink k={users} />}
       </nav>
       <div className="flex items-center gap-2.5 border-t-2 border-divider px-4 pt-3.5 pb-1.5">

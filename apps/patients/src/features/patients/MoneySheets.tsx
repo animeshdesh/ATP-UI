@@ -207,6 +207,7 @@ export function RecordPaymentSheet({
   defaultPaise,
   defaultKind = 'session',
   dues,
+  onIssueBill,
   onClose,
 }: {
   patientId: string;
@@ -214,6 +215,8 @@ export function RecordPaymentSheet({
   defaultPaise: number;
   defaultKind?: PaymentKind;
   dues?: boolean;
+  /** Offered after the payment: bills are issued only for paid visits (D-056). */
+  onIssueBill?: () => void;
   onClose: () => void;
 }) {
   const toast = useToast();
@@ -229,7 +232,10 @@ export function RecordPaymentSheet({
   const save = async () => {
     try {
       await record.mutateAsync({ amountPaise: paise, mode, kind: what, branchId });
-      toast(`${dues ? 'Collected' : 'Payment recorded'} · ${inr(paise)} · ${patientName}`);
+      toast(
+        `${dues ? 'Collected' : 'Payment recorded'} · ${inr(paise)} · ${patientName}`,
+        onIssueBill ? { action: { label: 'Issue bill', onClick: onIssueBill } } : undefined,
+      );
       onClose();
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not save.', { danger: true });

@@ -34,6 +34,7 @@ import {
   useTherapistMap,
   whenLabel,
 } from '@/features/calendar/common';
+import { BillsSection, NewBillSheet } from '@/features/bills/Bills';
 import { RecordPaymentSheet, SellPackageSheet } from './MoneySheets';
 import { GENDER_LABEL, REFERRAL_LABEL } from './NewPatientSheet';
 
@@ -725,9 +726,21 @@ function PlainRow({
 function Payments({ data }: { data: Profile }) {
   const { can } = useSession();
   const branch = useBranch();
-  const [sheet, setSheet] = useState<'pay' | 'dues' | 'sell' | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [sheet, setSheet] = useState<'pay' | 'dues' | 'sell' | 'bill' | null>(
+    params.get('bill') === 'new' ? 'bill' : null,
+  );
   const p = data.patient;
   const canMoney = can('patients.manage') && can('finance.entry.create');
+  // Bills show money, so they follow dues: patients.manage at scope all (D-052, D-056).
+  const canBill = can('patients.manage', 'all');
+  const closeSheet = () => {
+    setSheet(null);
+    if (params.has('bill')) {
+      params.delete('bill');
+      setParams(params, { replace: true });
+    }
+  };
   const last = data.appointments.find((a) => a.status !== 'cancelled');
   const pending = p.pendingPaise ?? 0;
   // Collect is filed under the oldest charge still owed (payments settle the oldest first).
@@ -771,6 +784,9 @@ function Payments({ data }: { data: Profile }) {
             Sell package
           </Button>
         </div>
+      )}
+      {canBill && (
+        <BillsSection patientId={p.id} patientName={p.fullName} onNew={() => setSheet('bill')} />
       )}
       {data.packages.length > 0 && (
         <section aria-label="Packages" className="flex flex-col gap-2">
@@ -836,14 +852,19 @@ function Payments({ data }: { data: Profile }) {
           defaultKind={
             sheet === 'dues' ? duesKind : last?.visitType === 'home' ? 'home_visit' : 'session'
           }
-          onClose={() => setSheet(null)}
+          onIssueBill={canBill ? () => setSheet('bill') : undefined}
+          onClose={closeSheet}
         />
       )}
       {sheet === 'sell' && (
-        <SellPackageSheet
+        <SellPackageSheet patientId={p.id} patientName={p.fullName} onClose={closeSheet} />
+      )}
+      {sheet === 'bill' && (
+        <NewBillSheet
           patientId={p.id}
           patientName={p.fullName}
-          onClose={() => setSheet(null)}
+          onCollect={() => setSheet('dues')}
+          onClose={closeSheet}
         />
       )}
     </div>

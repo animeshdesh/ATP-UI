@@ -1,5 +1,5 @@
 /* Patients app on the real API (backend L9–L12, docs/V2.md). Same signatures as mock/patients.ts. */
-import { http, unwrap } from '@atp/core';
+import { ApiError, http, unwrap, type ReportFile } from '@atp/core';
 import type { PushSubscriptionBody } from '@/domain/types';
 import type {
   CreateInvite,
@@ -14,6 +14,9 @@ import type {
 import type {
   Appointment,
   AppointmentPatch,
+  Bill,
+  BillDraft,
+  BillSettings,
   Branch,
   CalendarData,
   ConvertInquiry,
@@ -23,6 +26,7 @@ import type {
   InquiryRequest,
   InquiryStatus,
   NewAppointment,
+  NewBill,
   NewBranch,
   NewPackage,
   NewPatient,
@@ -35,10 +39,12 @@ import type {
   PatientProfile,
   PatientSummary,
   Payment,
+  PublicBill,
   PublicClinic,
   StatusChange,
   Therapist,
   TimeOff,
+  UpdateBillSettings,
   UpdateBranch,
   UpdateInquiry,
   UpdatePatient,
@@ -46,6 +52,28 @@ import type {
 } from '@/domain/types';
 
 const path = (id: string) => ({ params: { path: { id } } });
+
+/** Error bodies are JSON even when a blob was requested. */
+async function blobError(response: Response, error: unknown): Promise<ApiError> {
+  let body = error as { error?: { code?: string; message?: string } } | Blob | undefined;
+  if (body instanceof Blob) {
+    try {
+      body = JSON.parse(await body.text()) as { error?: { code?: string; message?: string } };
+    } catch {
+      body = undefined;
+    }
+  }
+  const e = body && !(body instanceof Blob) ? body.error : undefined;
+  return new ApiError(response.status, e?.message || 'Download failed', e?.code);
+}
+
+/** `content-disposition` filename when readable (CORS may hide it), else the fallback. */
+function filenameOf(response: Response, fallback: string): string {
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(
+    response.headers.get('content-disposition') ?? '',
+  );
+  return m?.[1] ?? fallback;
+}
 
 export const realPatients = {
   // --- public (no session) -------------------------------------------------------------------
@@ -128,6 +156,45 @@ export const realPatients = {
     unwrap(http.POST('/v1/patients/{id}/packages', { ...path(patientId), body: v })),
   recordPayment: (patientId: string, v: NewPayment): Promise<Payment> =>
     unwrap(http.POST('/v1/patients/{id}/payments', { ...path(patientId), body: v })),
+
+  // --- bills (L17, D-056) -------------------------------------------------------------------------
+  getBillDraft: (patientId: string, q: { from?: string; to?: string } = {}): Promise<BillDraft> =>
+    unwrap(
+      http.GET('/v1/patients/{id}/bill-draft', { params: { path: { id: patientId }, query: q } }),
+    ),
+  issueBill: (patientId: string, v: NewBill): Promise<Bill> =>
+    unwrap(http.POST('/v1/patients/{id}/bills', { ...path(patientId), body: v })),
+  listBills: (patientId: string): Promise<Bill[]> =>
+    unwrap(http.GET('/v1/patients/{id}/bills', path(patientId))),
+  voidBill: (id: string, reason: string): Promise<Bill> =>
+    unwrap(http.POST('/v1/bills/{id}/void', { ...path(id), body: { reason } })),
+  downloadBill: async (bill: Pick<Bill, 'id' | 'number'>): Promise<ReportFile> => {
+    const { data, error, response } = await http.GET('/v1/bills/{id}/pdf', {
+      ...path(bill.id),
+      parseAs: 'blob',
+    });
+    if (!response.ok) throw await blobError(response, error);
+    return {
+      blob: data as unknown as Blob,
+      filename: filenameOf(response, `${bill.number.replace(/\//g, '-')}.pdf`),
+    };
+  },
+  getBillSettings: (): Promise<BillSettings> => unwrap(http.GET('/v1/bill-settings')),
+  updateBillSettings: (v: UpdateBillSettings): Promise<BillSettings> =>
+    unwrap(http.PUT('/v1/bill-settings', { body: v })),
+  uploadBillLogo: (file: Blob): Promise<BillSettings> =>
+    unwrap(
+      http.PUT('/v1/bill-settings/logo', {
+        body: file as unknown as string,
+        bodySerializer: (b: unknown) => b as Blob,
+        headers: { 'Content-Type': file.type || 'image/png' },
+      }),
+    ),
+  deleteBillLogo: (): Promise<BillSettings> => unwrap(http.DELETE('/v1/bill-settings/logo')),
+  getBillLogoUrl: async (): Promise<string> =>
+    (await unwrap(http.GET('/v1/bill-settings/logo'))).url,
+  getPublicBill: (token: string): Promise<PublicBill> =>
+    unwrap(http.GET('/v1/public/bills/{token}', { params: { path: { token } } })),
 
   // --- new-request notifications (L16, D-054) ----------------------------------------------------
   getPushKey: async (): Promise<string | null> =>

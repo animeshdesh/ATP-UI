@@ -2,6 +2,7 @@ import {
   CalendarDays,
   Clock,
   Ellipsis,
+  FileText,
   Inbox,
   MapPinned,
   ShieldCheck,
@@ -11,7 +12,15 @@ import {
 import type { PermissionKey, Scope } from '@atp/core';
 
 export type NavKey =
-  'calendar' | 'inquiries' | 'patients' | 'availability' | 'branches' | 'users' | 'roles' | 'more';
+  | 'calendar'
+  | 'inquiries'
+  | 'patients'
+  | 'availability'
+  | 'branches'
+  | 'billing'
+  | 'users'
+  | 'roles'
+  | 'more';
 
 export interface NavItem {
   path: string;
@@ -61,6 +70,13 @@ export const NAV: Record<NavKey, NavItem> = {
     label: 'Branches',
     icon: MapPinned,
     permission: 'settings.branches.manage',
+    section: 'settings',
+  },
+  billing: {
+    path: '/settings/billing',
+    label: 'Billing',
+    icon: FileText,
+    permission: 'settings.billing.manage',
     section: 'settings',
   },
   // One screen with two tabs (D-051); `usersNavKey` picks the entry the user may open.

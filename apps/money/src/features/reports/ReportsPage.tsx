@@ -18,14 +18,16 @@ import {
   type ReceiptsMode,
   type ReportFormat,
   addMonths,
+  canShareFiles,
   dateRange,
+  download,
   dayOfMonth,
   monthShort,
   monthYear,
+  shareOrDownload,
   todayIso,
   inr,
 } from '@atp/core';
-import { canShareFiles, download, shareOrDownload } from '@/lib/share';
 
 const RECEIPT_OPTIONS = [
   { value: 'links', label: 'As links' },

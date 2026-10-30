@@ -64,6 +64,16 @@ export type PublicClinic = S['PublicClinic'];
 export type ConvertInquiry = S['ConvertInquiry'];
 export type ConvertResult = S['ConvertResult'];
 
+// Bills for paid visits (L17, D-056).
+export type Bill = S['Bill'];
+export type BillLine = S['BillLine'];
+export type BillDraft = S['BillDraft'];
+export type NewBill = S['NewBill'];
+export type BillSettings = S['BillSettings'];
+export type UpdateBillSettings = S['UpdateBillSettings'];
+export type PublicBill = S['PublicBill'];
+export type LogoType = 'image/png' | 'image/jpeg' | 'image/svg+xml';
+
 /** `PushSubscription.toJSON()` as the API takes it (D-054). */
 export type PushSubscriptionBody = S['PushSubscription'];
 

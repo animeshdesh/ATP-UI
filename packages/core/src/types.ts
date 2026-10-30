@@ -38,6 +38,7 @@ export type PermissionKey =
   | 'patients.manage'
   | 'patients.clinical'
   | 'settings.branches.manage'
+  | 'settings.billing.manage'
   | 'inventory.manage';
 
 export interface Person {

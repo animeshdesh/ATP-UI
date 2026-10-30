@@ -595,6 +595,18 @@ function RolePicker({
 }
 
 /** Rename (settings.users.invite) and/or replace roles (settings.roles.manage). */
+/** How a member appears on bills (L17, D-056). */
+const BILL_FIELDS = [
+  ['billName', 'Name on bills', 'With title and qualification, e.g. Dr. Sameer Ushkewar (PT).'],
+  ['designation', 'Designation', 'e.g. Consulting Physiotherapist.'],
+  [
+    'registrationNo',
+    'Registration no.',
+    'Council registration, printed under their name on bills.',
+  ],
+] as const;
+type BillField = (typeof BILL_FIELDS)[number][0];
+
 function EditMemberDialog({ member, onClose }: { member: Member | null; onClose: () => void }) {
   const { can } = useSession();
   const roles = useRoles();
@@ -602,6 +614,7 @@ function EditMemberDialog({ member, onClose }: { member: Member | null; onClose:
   const toast = useToast();
   const [name, setName] = useState<string | null>(null);
   const [roleIds, setRoleIds] = useState<string[] | null>(null);
+  const [bill, setBill] = useState<Partial<Record<BillField, string>>>({});
   const [error, setError] = useState('');
   const canRename = can('settings.users.invite');
   const canRoles = can('settings.roles.manage');
@@ -612,6 +625,7 @@ function EditMemberDialog({ member, onClose }: { member: Member | null; onClose:
   const close = () => {
     setName(null);
     setRoleIds(null);
+    setBill({});
     setError('');
     onClose();
   };
@@ -626,7 +640,12 @@ function EditMemberDialog({ member, onClose }: { member: Member | null; onClose:
       if (roleIds.length === 0) return setError('Pick at least one role.');
       body.roleIds = roleIds;
     }
-    if (!body.displayName && !body.roleIds) return close();
+    if (canRename)
+      for (const [k] of BILL_FIELDS) {
+        const v = bill[k]?.trim();
+        if (v !== undefined && v !== (member[k] ?? '')) body[k] = v || null;
+      }
+    if (Object.keys(body).length === 0) return close();
     try {
       await update.mutateAsync({ memberId: member.id, ...body });
       toast(`${body.displayName ?? currentName} updated`);
@@ -670,6 +689,19 @@ function EditMemberDialog({ member, onClose }: { member: Member | null; onClose:
           )}
         </Field>
       )}
+      {canRename &&
+        BILL_FIELDS.map(([k, label, hint]) => (
+          <Field key={k} label={label} hint={hint}>
+            {(id) => (
+              <Input
+                id={id}
+                value={bill[k] ?? member?.[k] ?? ''}
+                maxLength={k === 'registrationNo' ? 40 : k === 'designation' ? 80 : 120}
+                onChange={(e) => setBill((b) => ({ ...b, [k]: e.target.value }))}
+              />
+            )}
+          </Field>
+        ))}
       {canRoles && (
         <RolePicker
           roles={roles.data}

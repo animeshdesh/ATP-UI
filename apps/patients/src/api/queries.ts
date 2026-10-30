@@ -6,6 +6,7 @@ import type {
   InquiryRequest,
   InquiryStatus,
   NewAppointment,
+  NewBill,
   NewBranch,
   NewPackage,
   NewPatient,
@@ -13,6 +14,7 @@ import type {
   PatientNote,
   StatusChange,
   NewTimeOff,
+  UpdateBillSettings,
   WorkingHours,
 } from '@/domain/types';
 import { api } from './index';
@@ -36,6 +38,11 @@ export const qk = {
   roles: ['roles'] as const,
   members: ['members'] as const,
   invites: ['invites'] as const,
+  bills: (patientId: string) => ['bills', patientId] as const,
+  billDraft: (patientId: string, from = '', to = '') =>
+    ['bill-draft', patientId, from, to] as const,
+  billSettings: ['bill-settings'] as const,
+  publicBill: (token: string) => ['public-bill', token] as const,
 };
 
 // --- reads --------------------------------------------------------------------------------------
@@ -97,13 +104,14 @@ export const usePublicClinic = (slug: string) =>
 
 // --- writes -------------------------------------------------------------------------------------
 
-/** Anything that changes the schedule: calendar, free slots, patient summaries. */
+/** Anything that changes the schedule: calendar, free slots, patient summaries, billable visits. */
 const scheduleChanged = (qc: QueryClient) =>
   Promise.all([
     qc.invalidateQueries({ queryKey: ['calendar'] }),
     qc.invalidateQueries({ queryKey: ['free-slots'] }),
     qc.invalidateQueries({ queryKey: ['patients'] }),
     qc.invalidateQueries({ queryKey: ['patient'] }),
+    qc.invalidateQueries({ queryKey: ['bill-draft'] }),
   ]);
 
 export function useCreateAppointment() {
@@ -207,14 +215,80 @@ export function useRecordPayment(patientId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: NewPayment) => api.recordPayment(patientId, v),
-    // Payments change dues on the profile and in the list (D-052).
+    // Payments change dues on the profile and in the list (D-052), and what can be billed.
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({ queryKey: qk.patient(patientId) }),
         qc.invalidateQueries({ queryKey: ['patients'] }),
+        qc.invalidateQueries({ queryKey: ['bill-draft', patientId] }),
       ]),
   });
 }
+
+// --- bills (L17, D-056) -------------------------------------------------------------------------
+
+export const useBills = (patientId: string, enabled = true) =>
+  useQuery({ queryKey: qk.bills(patientId), queryFn: () => api.listBills(patientId), enabled });
+
+export const useBillDraft = (
+  patientId: string,
+  period: { from?: string; to?: string },
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: qk.billDraft(patientId, period.from, period.to),
+    queryFn: () => api.getBillDraft(patientId, period),
+    enabled,
+  });
+
+function billsChanged(qc: QueryClient, patientId: string) {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: qk.bills(patientId) }),
+    qc.invalidateQueries({ queryKey: ['bill-draft', patientId] }),
+  ]);
+}
+
+export function useIssueBill(patientId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: NewBill) => api.issueBill(patientId, v),
+    onSettled: () => billsChanged(qc, patientId),
+  });
+}
+
+export function useVoidBill(patientId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.voidBill(id, reason),
+    onSettled: () => billsChanged(qc, patientId),
+  });
+}
+
+export const useBillSettings = () =>
+  useQuery({ queryKey: qk.billSettings, queryFn: api.getBillSettings });
+
+export function useSaveBillSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: UpdateBillSettings) => api.updateBillSettings(v),
+    onSuccess: (s) => qc.setQueryData(qk.billSettings, s),
+  });
+}
+
+export function useBillLogo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: Blob | null) => (file ? api.uploadBillLogo(file) : api.deleteBillLogo()),
+    onSuccess: (s) => qc.setQueryData(qk.billSettings, s),
+  });
+}
+
+export const usePublicBill = (token: string) =>
+  useQuery({
+    queryKey: qk.publicBill(token),
+    queryFn: () => api.getPublicBill(token),
+    retry: false,
+  });
 
 export function useSetWorkingHours(memberId: string) {
   const qc = useQueryClient();

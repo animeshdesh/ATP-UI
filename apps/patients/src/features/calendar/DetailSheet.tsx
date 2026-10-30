@@ -121,7 +121,19 @@ export function DetailSheet({
           received ? `${inr(received)} ${PAYMENT_MODE_LABEL[payMode]}` : '',
           pendingAfter ? `${inr(pendingAfter)} pending` : '',
         ].filter(Boolean);
-        toast(`Completed · ${a.patientName}${parts.map((x) => ` · ${x}`).join('')}`);
+        // Paid in full: the visit can go on a bill right away (D-056).
+        const billable = can('patients.manage', 'all') && (usingPkg || pendingAfter === 0);
+        toast(
+          `Completed · ${a.patientName}${parts.map((x) => ` · ${x}`).join('')}`,
+          billable
+            ? {
+                action: {
+                  label: 'Issue bill',
+                  onClick: () => navigate(`/patients/${a.patientId}?tab=payments&bill=new`),
+                },
+              }
+            : undefined,
+        );
         setA(next);
       } else if (mode === 'no_show' || mode === 'cancelled') {
         if (!reason) return toast('Pick a reason', { danger: true });

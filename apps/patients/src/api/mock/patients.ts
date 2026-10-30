@@ -3,7 +3,7 @@
  * backend will return, for tests and `VITE_AUTH=mock` (D-012). Scopes follow the signed-in mock
  * role: `own` means appointments where I am the therapist, and patients I have an appointment with.
  */
-import { ApiError, addDays, todayIso, type PermissionKey } from '@atp/core';
+import { ApiError, addDays, todayIso, type PermissionKey, type ReportFile } from '@atp/core';
 import {
   PEOPLE,
   memberIdOf,
@@ -16,6 +16,9 @@ import {
 import type {
   Appointment,
   AppointmentPatch,
+  Bill,
+  BillDraft,
+  BillSettings,
   Branch,
   CalendarData,
   ConvertInquiry,
@@ -24,11 +27,13 @@ import type {
   InquiryRequest,
   InquiryStatus,
   NewAppointment,
+  NewBill,
   NewBranch,
   NewPackage,
   NewPatient,
   NewPayment,
   NewPatientNote,
+  UpdateBillSettings,
   UpdateBranch,
   UpdatePatient,
   UpdateInquiry,
@@ -41,6 +46,7 @@ import type {
   PatientProfile,
   PatientSummary,
   Payment,
+  PublicBill,
   PublicClinic,
   PushSubscriptionBody,
   StatusChange,
@@ -83,6 +89,21 @@ function fresh() {
     publicSubmits: 0,
     /** Push endpoints saved by this browser's members (D-054). */
     push: new Set<string>(),
+    /** Bills (L17, D-056): header settings, next number per year, issued bills. */
+    billSettings: {
+      headerName: null as string | null,
+      tagline: null as string | null,
+      phone: null as string | null,
+      website: null as string | null,
+      registrationNo: null as string | null,
+      hasLogo: false,
+      numberPrefix: 'PD',
+      labelClinic: 'Physiotherapy treatment session',
+      labelHome: 'Physiotherapy home visit session',
+      certificatePurpose: 'For Insurance claim',
+    },
+    billNext: {} as Record<number, number>,
+    bills: [] as Bill[],
     seq: 1000,
   };
 }
@@ -351,6 +372,97 @@ function freeSlots(
   return out.sort();
 }
 
+// --- bills (L17, D-056): same rules as the backend's app.billable_visits ---------------------------
+
+interface Billable {
+  appointmentId: string;
+  visitDate: string;
+  visitType: 'clinic' | 'home';
+  therapistId: string;
+  packageId: string | null;
+  amountPaise: number;
+  paid: boolean;
+  billNumber: string | null;
+}
+
+/** Charged, completed visits: fee visits paid oldest first, package visits an even price share. */
+function billable(patientId: string): Billable[] {
+  const dues = visitDues(patientId);
+  const used: Record<string, number> = {};
+  return db.appointments
+    .filter(
+      (a) =>
+        a.patientId === patientId &&
+        a.status === 'completed' &&
+        (a.packageId || (a.feePaise ?? 0) > 0),
+    )
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    .map((a) => {
+      let amount = a.feePaise ?? 0;
+      if (a.packageId) {
+        const k = db.packages.find((x) => x.id === a.packageId)!;
+        const n = (used[k.id] = (used[k.id] ?? 0) + 1);
+        const share = Math.floor(k.pricePaise / k.sessionsTotal);
+        amount = share + (n === k.sessionsTotal ? k.pricePaise - share * k.sessionsTotal : 0);
+      }
+      const bill = db.bills.find(
+        (b) => !b.voidedAt && b.lines.some((l) => l.appointmentId === a.id),
+      );
+      return {
+        appointmentId: a.id,
+        visitDate: dateOf(a.startsAt),
+        visitType: a.visitType,
+        therapistId: a.therapistId,
+        packageId: a.packageId,
+        amountPaise: amount,
+        paid: a.packageId ? true : dues[a.id] === 'paid',
+        billNumber: bill?.number ?? null,
+      };
+    });
+}
+
+function defaultPeriod(visits: Billable[]) {
+  const open = visits.filter((v) => !v.billNumber);
+  const firstUnpaid = open.find((v) => !v.paid);
+  const paid = open.filter((v) => v.paid && (!firstUnpaid || v.visitDate < firstUnpaid.visitDate));
+  return paid.length ? { from: open[0]!.visitDate, to: paid.at(-1)!.visitDate } : null;
+}
+
+const inPeriod = (visits: Billable[], from: string, to: string) =>
+  visits.filter((v) => !v.billNumber && v.visitDate >= from && v.visitDate <= to);
+
+function mainTherapist(visits: Billable[]) {
+  const n = new Map<string, number>();
+  for (const v of visits) n.set(v.therapistId, (n.get(v.therapistId) ?? 0) + 1);
+  let best: string | null = null;
+  for (const v of [...visits].reverse())
+    if (best === null || n.get(v.therapistId)! > n.get(best)!) best = v.therapistId;
+  return best;
+}
+
+const billLabel = (v: Billable) =>
+  v.visitType === 'home' ? db.billSettings.labelHome : db.billSettings.labelClinic;
+const billYear = () => Number(todayIso().slice(0, 4));
+const billNumber = (year: number, seq: number) =>
+  `${db.billSettings.numberPrefix}/${String(year % 100).padStart(2, '0')}/${String(seq).padStart(3, '0')}`;
+const billToken = (b: Bill) => b.verifyUrl.split('/verify/')[1]!;
+
+function billSettingsView(): BillSettings {
+  const year = billYear();
+  const next = db.billNext[year] ?? 1;
+  return {
+    ...db.billSettings,
+    clinicName: 'ATP Rehab',
+    year,
+    nextNumber: next,
+    nextLabel: billNumber(year, next),
+  };
+}
+
+function bills() {
+  need('patients.manage', 'all');
+}
+
 export const mockPatients = {
   // --- public (no session) -------------------------------------------------------------------
   async getPublicClinic(slug: string): Promise<PublicClinic> {
@@ -555,6 +667,15 @@ export const mockPatients = {
     const a = db.appointments.find((x) => x.id === id);
     if (!a || (s === 'own' && !isMine(a))) return fail(404, 'Appointment not found.', 'not_found');
     if (v.status === 'confirmed') {
+      const billed = db.bills.find(
+        (b) => !b.voidedAt && b.lines.some((l) => l.appointmentId === id),
+      );
+      if (billed)
+        return fail(
+          409,
+          `This visit is on bill ${billed.number}; void the bill first`,
+          'visit_billed',
+        );
       if (clash(a.therapistId, a, id)) return fail(409, 'That slot was just taken.', 'slot_taken');
       if (a.packageId) {
         const k = db.packages.find((x) => x.id === a.packageId);
@@ -835,6 +956,186 @@ export const mockPatients = {
     need('patients.manage');
     need('finance.entry.create');
     return latency(recordIncome(patientId, v));
+  },
+
+  // --- bills (L17, D-056) ------------------------------------------------------------------------
+  async getBillDraft(
+    patientId: string,
+    q: { from?: string; to?: string } = {},
+  ): Promise<BillDraft> {
+    bills();
+    const all = billable(patientId);
+    const fallback = defaultPeriod(all);
+    const from = q.from ?? fallback?.from ?? null;
+    const to = q.to ?? fallback?.to ?? null;
+    const visits = from && to ? inPeriod(all, from, to) : [];
+    const diagnosis =
+      db.notes
+        .filter((n) => n.patientId === patientId && n.kind === 'diagnosis')
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.body ?? null;
+    return latency({
+      from,
+      to,
+      lines: visits.map((v) => ({
+        appointmentId: v.appointmentId,
+        visitDate: v.visitDate,
+        description: billLabel(v),
+        amountPaise: v.amountPaise,
+        packageId: v.packageId,
+        therapistId: v.therapistId,
+        paid: v.paid,
+      })),
+      totalPaise: visits.reduce((n, v) => n + v.amountPaise, 0),
+      unpaidVisits: visits.filter((v) => !v.paid).length,
+      unbilledVisits: all.filter((v) => !v.billNumber).length,
+      therapistId: mainTherapist(visits),
+      diagnosis,
+      purpose: db.billSettings.certificatePurpose,
+      nextNumber: billSettingsView().nextLabel,
+    });
+  },
+
+  async issueBill(patientId: string, v: NewBill): Promise<Bill> {
+    bills();
+    if (v.from > v.to) return fail(400, 'The period ends before it starts', 'bad_request');
+    const visits = inPeriod(billable(patientId), v.from, v.to);
+    if (!visits.length)
+      return fail(409, 'No charged, unbilled visits in this period', 'no_billable_visits');
+    const unpaid = visits.filter((x) => !x.paid).length;
+    if (unpaid)
+      return fail(
+        409,
+        `${unpaid} visit${unpaid === 1 ? ' is' : 's are'} not paid yet; collect first or end the period earlier`,
+        'visits_unpaid',
+      );
+    const member = mockMembers().find((m) => m.id === v.therapistId);
+    const year = billYear();
+    const seq = db.billNext[year] ?? 1;
+    db.billNext[year] = seq + 1;
+    const id = nextId('bill');
+    const bill: Bill = {
+      id,
+      patientId,
+      number: billNumber(year, seq),
+      issuedOn: todayIso(),
+      periodFrom: visits[0]!.visitDate,
+      periodTo: visits.at(-1)!.visitDate,
+      therapistId: v.therapistId,
+      providerName: member?.billName || member?.displayName || member?.fullName || 'Therapist',
+      diagnosis: v.diagnosis || null,
+      includeCertificate: v.includeCertificate ?? true,
+      purpose:
+        (v.includeCertificate ?? true) ? v.purpose || db.billSettings.certificatePurpose : null,
+      totalPaise: visits.reduce((n, x) => n + x.amountPaise, 0),
+      sessions: visits.length,
+      voidedAt: null,
+      voidReason: null,
+      createdAt: new Date().toISOString(),
+      verifyUrl: `${location.origin}/verify/tok-${id}-0123456789abcdef`,
+      lines: visits.map((x) => ({
+        appointmentId: x.appointmentId,
+        visitDate: x.visitDate,
+        description: billLabel(x),
+        amountPaise: x.amountPaise,
+        packageId: x.packageId,
+      })),
+    };
+    db.bills.push(bill);
+    return latency(bill);
+  },
+
+  async listBills(patientId: string): Promise<Bill[]> {
+    bills();
+    return latency(
+      db.bills
+        .filter((b) => b.patientId === patientId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    );
+  },
+
+  async voidBill(id: string, reason: string): Promise<Bill> {
+    bills();
+    const b = db.bills.find((x) => x.id === id);
+    if (!b) return fail(404, 'Bill not found', 'not_found');
+    if (b.voidedAt) return fail(409, 'This bill is already void', 'bill_voided');
+    b.voidedAt = new Date().toISOString();
+    b.voidReason = reason.trim();
+    return latency(b);
+  },
+
+  async downloadBill(bill: Pick<Bill, 'id' | 'number'>): Promise<ReportFile> {
+    bills();
+    return latency({
+      blob: new Blob(['%PDF-1.7 mock'], { type: 'application/pdf' }),
+      filename: `${bill.number.replace(/\//g, '-')}.pdf`,
+    });
+  },
+
+  async getBillSettings(): Promise<BillSettings> {
+    need('settings.billing.manage');
+    return latency(billSettingsView());
+  },
+
+  async updateBillSettings(v: UpdateBillSettings): Promise<BillSettings> {
+    need('settings.billing.manage');
+    const { nextNumber, ...rest } = v;
+    for (const [k, x] of Object.entries(rest))
+      if (x !== undefined)
+        (db.billSettings as Record<string, unknown>)[k] =
+          typeof x === 'string' ? x.trim() || null : x;
+    if (nextNumber !== undefined) {
+      const used = db.bills
+        .filter((b) => b.issuedOn.startsWith(String(billYear())))
+        .map((b) => Number(b.number.split('/').pop()));
+      const max = Math.max(0, ...used);
+      if (nextNumber <= max)
+        return fail(
+          409,
+          `Bills up to number ${max} already exist this year; pick ${max + 1} or higher`,
+          'number_used',
+        );
+      db.billNext[billYear()] = nextNumber;
+    }
+    return latency(billSettingsView());
+  },
+
+  async uploadBillLogo(_file: Blob): Promise<BillSettings> {
+    need('settings.billing.manage');
+    db.billSettings.hasLogo = true;
+    return latency(billSettingsView());
+  },
+
+  async deleteBillLogo(): Promise<BillSettings> {
+    need('settings.billing.manage');
+    db.billSettings.hasLogo = false;
+    return latency(billSettingsView());
+  },
+
+  async getBillLogoUrl(): Promise<string> {
+    need('settings.billing.manage');
+    if (!db.billSettings.hasLogo) return fail(404, 'No logo yet', 'not_found');
+    return latency('/atp-logo.svg');
+  },
+
+  async getPublicBill(token: string): Promise<PublicBill> {
+    const b = db.bills.find((x) => billToken(x) === token);
+    if (!b) return fail(404, 'Bill not found', 'not_found');
+    const p = db.patients.find((x) => x.id === b.patientId)!;
+    return latency({
+      clinicName: db.billSettings.headerName ?? 'ATP Rehab',
+      number: b.number,
+      issuedOn: b.issuedOn,
+      patientInitials: p.fullName
+        .split(/\s+/)
+        .slice(0, 3)
+        .map((w) => `${w[0]!.toUpperCase()}.`)
+        .join(' '),
+      sessions: b.sessions,
+      periodFrom: b.periodFrom,
+      periodTo: b.periodTo,
+      totalPaise: b.totalPaise,
+      status: b.voidedAt ? 'void' : 'valid',
+    });
   },
 
   // --- new-request notifications ---------------------------------------------------------------
