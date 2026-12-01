@@ -385,9 +385,9 @@ interface Billable {
   billNumber: string | null;
 }
 
-/** Charged, completed visits: fee visits paid oldest first, package visits an even price share. */
+/** Charged, completed visits: paid as in app.patient_charges (D-057); package visits an even price share. */
 function billable(patientId: string): Billable[] {
-  const dues = visitDues(patientId);
+  const status = new Map(charges(patientId).map((c) => [c.id, c.status]));
   const used: Record<string, number> = {};
   return db.appointments
     .filter(
@@ -415,7 +415,7 @@ function billable(patientId: string): Billable[] {
         therapistId: a.therapistId,
         packageId: a.packageId,
         amountPaise: amount,
-        paid: a.packageId ? true : dues[a.id] === 'paid',
+        paid: status.get(a.packageId ?? a.id) === 'paid',
         billNumber: bill?.number ?? null,
       };
     });
