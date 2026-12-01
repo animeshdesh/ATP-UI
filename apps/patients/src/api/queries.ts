@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { sessionKey, type Role, type Scope, type UpdateMember } from '@atp/core';
 import type {
   AppointmentPatch,
+  CalendarData,
   ConvertInquiry,
   InquiryRequest,
   InquiryStatus,
@@ -127,6 +128,38 @@ export function useUpdateAppointment() {
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: AppointmentPatch }) =>
       api.updateAppointment(id, patch),
+    onSettled: () => scheduleChanged(qc),
+  });
+}
+
+/**
+ * Drag to reschedule (D-059): the block moves at once in every cached calendar range and goes
+ * back if the server refuses (slot taken, outside hours).
+ */
+export function useMoveAppointment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      patch,
+    }: {
+      id: string;
+      patch: Required<Pick<AppointmentPatch, 'startsAt' | 'endsAt' | 'therapistId'>>;
+    }) => api.updateAppointment(id, patch),
+    onMutate: async ({ id, patch }) => {
+      await qc.cancelQueries({ queryKey: ['calendar'] });
+      const before = qc.getQueriesData<CalendarData>({ queryKey: ['calendar'] });
+      qc.setQueriesData<CalendarData>(
+        { queryKey: ['calendar'] },
+        (d) =>
+          d && {
+            ...d,
+            appointments: d.appointments.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+          },
+      );
+      return { before };
+    },
+    onError: (_e, _v, ctx) => ctx?.before.forEach(([key, data]) => qc.setQueryData(key, data)),
     onSettled: () => scheduleChanged(qc),
   });
 }

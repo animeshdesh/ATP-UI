@@ -65,6 +65,10 @@ export const confirmMessage = (a: Appointment, branch: Branch | undefined, thera
 export const reminderMessage = (a: Appointment, branch: Branch | undefined, therapist: string) =>
   `Hi ${firstName(a.patientName)}, a reminder of your physiotherapy session at ATP Rehab ${branch?.name ?? ''} on ${whenLabel(a.startsAt)} with ${therapist}.${branch?.address ? ` Address: ${branch.address}.` : ''}`;
 
+/** After a drag to a new time (D-059); staff send it on WhatsApp themselves (D-045). */
+export const rescheduleMessage = (a: Appointment, branch: Branch | undefined, therapist: string) =>
+  `Hi ${firstName(a.patientName)}, your physiotherapy session at ATP Rehab ${branch?.name ?? ''} has moved to ${whenLabel(a.startsAt)} with ${therapist}.${branch?.address ? ` Address: ${branch.address}.` : ''}`;
+
 /** Status pill used in lists, the agenda and the detail sheet. */
 export function StatusTag({ status }: { status: AppointmentStatus }) {
   return (

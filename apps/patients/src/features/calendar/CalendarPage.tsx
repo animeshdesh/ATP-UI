@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -11,9 +11,9 @@ import {
   UserX,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { addDays, todayIso, useAuthedSession, useSession } from '@atp/core';
+import { ApiError, addDays, todayIso, useAuthedSession, useSession } from '@atp/core';
 import { Loading, Segmented, SwipeCommit, cn, useFeedback, useToast } from '@atp/ui';
-import { useAllHours, useCalendar, useSetStatus } from '@/api/queries';
+import { useAllHours, useCalendar, useMoveAppointment, useSetStatus } from '@/api/queries';
 import { useBranch } from '@/app/branch';
 import { usePageHeader } from '@/app/header';
 import type { Appointment, StatusReason, TimeOff, WorkingHours } from '@/domain/types';
@@ -31,7 +31,25 @@ import {
   WEEKDAYS,
 } from '@/lib/time';
 import { useBooking } from './booking';
-import { BLOCK_CLASS, Chip, REASON_LABEL, StatusTag, useTherapistMap } from './common';
+import {
+  BLOCK_CLASS,
+  Chip,
+  REASON_LABEL,
+  StatusTag,
+  rescheduleMessage,
+  useTherapistMap,
+  whenLabel,
+} from './common';
+import {
+  clashFor,
+  columnAt,
+  dropStart,
+  slotRange,
+  withinHours,
+  type Busy,
+  type Clash,
+} from './drag';
+import { waLink } from '@/lib/contact';
 
 const DAY_START = 8 * 60;
 const DAY_END = 20 * 60;
@@ -89,7 +107,7 @@ export function CalendarPage() {
   });
 
   const step = (n: number) => setDate((d) => addDays(d, view === 'week' ? n * 7 : n));
-  const newAt = (therapistId: string | undefined, day: string, m: number) => {
+  const newAt = (therapistId: string | undefined, day: string, m: number, duration?: number) => {
     const t = therapistId ?? ids[0];
     const h = (hours[t ?? ''] ?? []).find(
       (r) =>
@@ -104,8 +122,10 @@ export function CalendarPage() {
       manual: hm(m),
       branchId: branch.current !== 'all' ? branch.current : (h?.branchId ?? branch.defaultId),
       visitType: h?.visitType ?? 'clinic',
+      ...(duration ? { duration } : {}),
     });
   };
+  const moveTo = useMoveTo();
   const markNoShow = useQuickNoShow();
   const notes = (a: Appointment) =>
     navigate(`/patients/${a.patientId}?tab=notes&appointment=${a.id}`);
@@ -239,10 +259,12 @@ export function CalendarPage() {
             showTherapist={view === 'week' && ids.length > 1}
             onOpen={(a) => booking.openDetail(a)}
             onEmpty={newAt}
+            onMove={moveTo}
           />
         )}
         <div className="text-xs text-neutral-700">
-          Click an empty slot to start a new appointment. Grey areas are outside working hours.
+          Click an empty slot to start a new appointment, or drag across slots to set its length.
+          Drag a confirmed appointment to move it. Grey areas are outside working hours.
         </div>
       </div>
     </>
@@ -588,6 +610,58 @@ function Agenda({
   );
 }
 
+/** Drop handler for the grid: optimistic move, Undo and a WhatsApp note in the toast (D-059). */
+function useMoveTo() {
+  const move = useMoveAppointment();
+  const toast = useToast();
+  const feedback = useFeedback();
+  const branch = useBranch();
+  const therapists = useTherapistMap();
+  const fail = (e: unknown) => {
+    feedback('error');
+    if (e instanceof ApiError && e.code === 'slot_taken')
+      toast('Slot just got taken: pick another time', { danger: true });
+    else if (e instanceof ApiError && e.code === 'outside_hours')
+      toast('Outside working hours. Open the appointment to book anyway.', { danger: true });
+    else toast(e instanceof Error ? e.message : 'Could not move it.', { danger: true });
+  };
+  return async (a: Appointment, to: { therapistId: string; day: string; start: number }) => {
+    const duration = minutesOf(a.endsAt) - minutesOf(a.startsAt);
+    const patch = {
+      startsAt: at(to.day, to.start),
+      endsAt: at(to.day, to.start + duration),
+      therapistId: to.therapistId,
+    };
+    const back = { startsAt: a.startsAt, endsAt: a.endsAt, therapistId: a.therapistId };
+    try {
+      await move.mutateAsync({ id: a.id, patch });
+    } catch (e) {
+      fail(e);
+      return;
+    }
+    feedback('stamp');
+    const tName = therapists.name(patch.therapistId);
+    const moved = { ...a, ...patch };
+    toast(`Moved ${a.patientName} · ${whenLabel(patch.startsAt)} with ${tName}`, {
+      actions: [
+        {
+          label: 'Undo',
+          onClick: () =>
+            move.mutateAsync({ id: a.id, patch: back }).then(() => toast('Move undone'), fail),
+        },
+        {
+          label: 'WhatsApp',
+          onClick: () =>
+            window.open(
+              waLink(a.patientPhone, rescheduleMessage(moved, branch.byId(a.branchId), tName)),
+              '_blank',
+            ),
+        },
+      ],
+    });
+  };
+}
+
 /** No-show from the agenda: one tap on a reason, Undo in the toast (D-059). */
 function useQuickNoShow() {
   const setStatus = useSetStatus();
@@ -662,26 +736,232 @@ function lanes(appts: Appointment[]) {
   return placed.map((p) => ({ ...p, of: Math.max(1, ends.length) }));
 }
 
+interface Ghost {
+  a: Appointment;
+  col: number;
+  start: number;
+  duration: number;
+  clash: Clash;
+  outside: boolean;
+  past: boolean;
+}
+
+interface DragState {
+  a: Appointment;
+  fromCol: number;
+  origin: number;
+  duration: number;
+  col: number;
+  start: number;
+  sx: number;
+  sy: number;
+  pointerId: number;
+  touch: boolean;
+  armed: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+/** Long-press before a touch drag starts, so the grid still scrolls under a finger. */
+const LONG_PRESS_MS = 280;
+
+/** Who an appointment dropped in column `c` belongs to: the column's therapist in Day view. */
+const targetTherapist = (c: Column, a: Appointment) => c.therapistId ?? a.therapistId;
+
 function Grid({
   columns,
   today,
   showTherapist,
   onOpen,
   onEmpty,
+  onMove,
 }: {
   columns: Column[];
   today: string;
   showTherapist: boolean;
   onOpen: (a: Appointment) => void;
-  onEmpty: (therapistId: string | undefined, day: string, m: number) => void;
+  onEmpty: (therapistId: string | undefined, day: string, m: number, duration?: number) => void;
+  onMove: (a: Appointment, to: { therapistId: string; day: string; start: number }) => void;
 }) {
   const branch = useBranch();
   const therapists = useTherapistMap();
+  const feedback = useFeedback();
+  const toast = useToast();
   const now = nowMinutes();
   const hoursMarks = Array.from(
     { length: (DAY_END - DAY_START) / 60 + 1 },
     (_, i) => DAY_START + i * 60,
   );
+
+  // Drag to reschedule and press-drag across empty slots (D-059).
+  const area = useRef<HTMLDivElement>(null);
+  const drag = useRef<DragState | null>(null);
+  const select = useRef<{ col: number; a: number; b: number; pointerId: number } | null>(null);
+  const swallowClick = useRef(false);
+  const [ghost, setGhost] = useState<Ghost | null>(null);
+  const [range, setRange] = useState<{ col: number; from: number; to: number } | null>(null);
+
+  const movable = (a: Appointment, c: Column) => a.status === 'confirmed' && c.day >= today;
+  const judge = (d: DragState): Ghost => {
+    const c = columns[d.col]!;
+    const who = targetTherapist(c, d.a);
+    const busy: Busy[] = c.appts
+      .filter((x) => x.therapistId === who)
+      .map((x) => ({
+        id: x.id,
+        start: minutesOf(x.startsAt),
+        end: minutesOf(x.endsAt),
+        status: x.status,
+        name: x.patientName,
+      }));
+    const off: Busy[] = c.off
+      .filter((o) => o.memberId === who && o.from < at(addDays(c.day, 1), 0) && o.to > at(c.day, 0))
+      .map((o) => ({
+        start: dateOf(o.from) < c.day ? 0 : minutesOf(o.from),
+        end: dateOf(o.to) > c.day ? 24 * 60 : minutesOf(o.to),
+      }));
+    const end = d.start + d.duration;
+    const ranges = (c.hours ?? [])
+      .filter((h) => h.weekday === weekdayOf(c.day))
+      .map((h) => [toMinutes(h.start), toMinutes(h.end)] as [number, number]);
+    return {
+      a: d.a,
+      col: d.col,
+      start: d.start,
+      duration: d.duration,
+      clash: clashFor({ id: d.a.id, start: d.start, end }, busy, off),
+      outside: !!c.hours && !withinHours(d.start, end, ranges),
+      past: c.day < today || (c.day === today && d.start < now),
+    };
+  };
+  const arm = (d: DragState) => {
+    d.armed = true;
+    swallowClick.current = true;
+    try {
+      area.current?.setPointerCapture?.(d.pointerId);
+    } catch {
+      // Capture is a nicety; moves still bubble to the area.
+    }
+    setGhost(judge(d));
+    feedback('tap');
+  };
+  const minuteAtY = (clientY: number) => {
+    const top = area.current?.getBoundingClientRect().top ?? 0;
+    const m = DAY_START + Math.floor((clientY - top) / PX_PER_MIN / 15) * 15;
+    return Math.max(DAY_START, Math.min(DAY_END - 15, m));
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    swallowClick.current = false;
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    const block = target.closest<HTMLElement>('[data-appt]');
+    if (block) {
+      const ci = Number(block.dataset.col);
+      const c = columns[ci];
+      const a = c?.appts.find((x) => x.id === block.dataset.appt);
+      if (!c || !a || !movable(a, c)) return;
+      const start = minutesOf(a.startsAt);
+      const d: DragState = {
+        a,
+        fromCol: ci,
+        origin: start,
+        duration: minutesOf(a.endsAt) - start,
+        col: ci,
+        start,
+        sx: e.clientX,
+        sy: e.clientY,
+        pointerId: e.pointerId,
+        touch: e.pointerType !== 'mouse',
+        armed: false,
+      };
+      if (d.touch) d.timer = setTimeout(() => drag.current === d && arm(d), LONG_PRESS_MS);
+      drag.current = d;
+      return;
+    }
+    const slot = target.closest<HTMLElement>('[data-slot]');
+    if (slot && e.pointerType === 'mouse') {
+      const m = Number(slot.dataset.slot);
+      select.current = { col: Number(slot.dataset.col), a: m, b: m, pointerId: e.pointerId };
+    }
+  };
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d && e.pointerId === d.pointerId) {
+      if (!d.armed) {
+        const dist = Math.hypot(e.clientX - d.sx, e.clientY - d.sy);
+        if (d.touch) {
+          if (dist > 10) {
+            clearTimeout(d.timer);
+            drag.current = null;
+          }
+          return;
+        }
+        if (dist <= 4) return;
+        arm(d);
+      }
+      e.preventDefault();
+      const r = area.current?.getBoundingClientRect();
+      const col = columnAt(e.clientX, r?.left ?? 0, r?.width ?? 0, columns.length);
+      const start = dropStart(
+        d.origin,
+        e.clientY - d.sy,
+        PX_PER_MIN,
+        d.duration,
+        DAY_START,
+        DAY_END,
+      );
+      if (col !== d.col || start !== d.start) {
+        d.col = col;
+        d.start = start;
+        setGhost(judge(d));
+      }
+      return;
+    }
+    const sel = select.current;
+    if (sel && e.pointerId === sel.pointerId) {
+      const m = minuteAtY(e.clientY);
+      if (m !== sel.b) {
+        sel.b = m;
+        setRange({ col: sel.col, ...slotRange(sel.a, sel.b) });
+      }
+    }
+  };
+
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d && e.pointerId === d.pointerId) {
+      clearTimeout(d.timer);
+      drag.current = null;
+      if (!d.armed) return;
+      const g = judge(d);
+      setGhost(null);
+      if (e.type === 'pointercancel' || (d.col === d.fromCol && d.start === d.origin)) return;
+      if (g.clash || g.past) {
+        feedback('error');
+        toast(
+          g.past
+            ? 'That time has passed. Pick a later slot.'
+            : `That time clashes with ${g.clash!.kind === 'time-off' ? 'time off' : g.clash!.name}. Pick another slot.`,
+          { danger: true },
+        );
+        return;
+      }
+      const c = columns[d.col]!;
+      onMove(d.a, { therapistId: targetTherapist(c, d.a), day: c.day, start: d.start });
+      return;
+    }
+    const sel = select.current;
+    if (sel && e.pointerId === sel.pointerId) {
+      select.current = null;
+      setRange(null);
+      if (sel.a === sel.b || e.type === 'pointercancel') return;
+      swallowClick.current = true;
+      const c = columns[sel.col]!;
+      const { from, to } = slotRange(sel.a, sel.b);
+      onEmpty(c.therapistId, c.day, from, to - from);
+    }
+  };
   return (
     <div className="flex min-h-0 flex-1 flex-col border-2 border-ink bg-white">
       <div className="flex flex-none border-b-2 border-ink">
@@ -712,97 +992,163 @@ function Grid({
               </div>
             ))}
           </div>
-          {columns.map((c) => {
-            const day = c.hours?.filter((h) => h.weekday === weekdayOf(c.day)) ?? null;
-            return (
-              <div key={c.key} className="relative min-w-0 flex-1 border-l border-rule">
-                {/* outside working hours */}
-                {day && <Outside ranges={day.map((h) => [toMinutes(h.start), toMinutes(h.end)])} />}
-                {hoursMarks.map((m) => (
-                  <div
-                    key={m}
-                    className="pointer-events-none absolute inset-x-0 z-[1] border-t border-rule"
-                    style={{ top: y(m) }}
-                  />
-                ))}
-                {c.day >= today &&
-                  Array.from(
-                    { length: (DAY_END - DAY_START) / 15 },
-                    (_, i) => DAY_START + i * 15,
-                  ).map((m) => (
-                    <button
+          <div
+            ref={area}
+            className="relative flex min-w-0 flex-1"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+            onClickCapture={(e) => {
+              if (!swallowClick.current) return;
+              swallowClick.current = false;
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
+            {columns.map((c, ci) => {
+              const day = c.hours?.filter((h) => h.weekday === weekdayOf(c.day)) ?? null;
+              return (
+                <div key={c.key} className="relative min-w-0 flex-1 border-l border-rule">
+                  {/* outside working hours */}
+                  {day && (
+                    <Outside ranges={day.map((h) => [toMinutes(h.start), toMinutes(h.end)])} />
+                  )}
+                  {hoursMarks.map((m) => (
+                    <div
                       key={m}
-                      type="button"
-                      tabIndex={-1}
-                      aria-label={`New appointment ${dayLabel(c.day)} ${hm(m)}`}
-                      title={`New appointment ${hm(m)}`}
-                      onClick={() => onEmpty(c.therapistId, c.day, m)}
-                      className="absolute inset-x-0 z-[2] border-0 bg-transparent p-0 hover:bg-accent-100/60"
-                      style={{ top: y(m), height: 15 * PX_PER_MIN }}
+                      className="pointer-events-none absolute inset-x-0 z-[1] border-t border-rule"
+                      style={{ top: y(m) }}
                     />
                   ))}
-                {c.off
-                  .filter((o) => o.from < at(addDays(c.day, 1), 0) && o.to > at(c.day, 0))
-                  .map((o) => {
-                    const s = dateOf(o.from) < c.day ? DAY_START : minutesOf(o.from);
-                    const e = dateOf(o.to) > c.day ? DAY_END : minutesOf(o.to);
+                  {c.day >= today &&
+                    Array.from(
+                      { length: (DAY_END - DAY_START) / 15 },
+                      (_, i) => DAY_START + i * 15,
+                    ).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        tabIndex={-1}
+                        data-slot={m}
+                        data-col={ci}
+                        aria-label={`New appointment ${dayLabel(c.day)} ${hm(m)}`}
+                        title={`New appointment ${hm(m)}`}
+                        onClick={() => onEmpty(c.therapistId, c.day, m)}
+                        className="absolute inset-x-0 z-[2] border-0 bg-transparent p-0 hover:bg-accent-100/60"
+                        style={{ top: y(m), height: 15 * PX_PER_MIN }}
+                      />
+                    ))}
+                  {c.off
+                    .filter((o) => o.from < at(addDays(c.day, 1), 0) && o.to > at(c.day, 0))
+                    .map((o) => {
+                      const s = dateOf(o.from) < c.day ? DAY_START : minutesOf(o.from);
+                      const e = dateOf(o.to) > c.day ? DAY_END : minutesOf(o.to);
+                      return (
+                        <div
+                          key={o.id}
+                          className="absolute inset-x-1 z-[3] flex items-start border border-neutral-400 px-1.5 py-1 text-[11px] font-semibold text-neutral-800 hatch"
+                          style={{ top: y(s), height: Math.max(y(e) - y(s), 14) }}
+                        >
+                          {o.reason ?? 'Time off'}
+                        </div>
+                      );
+                    })}
+                  {lanes(c.appts).map(({ a, lane, of }) => {
+                    const s = minutesOf(a.startsAt);
+                    const e = minutesOf(a.endsAt);
+                    const b = branch.byId(a.branchId);
                     return (
-                      <div
-                        key={o.id}
-                        className="absolute inset-x-1 z-[3] flex items-start border border-neutral-400 px-1.5 py-1 text-[11px] font-semibold text-neutral-800 hatch"
-                        style={{ top: y(s), height: Math.max(y(e) - y(s), 14) }}
+                      <button
+                        key={a.id}
+                        type="button"
+                        data-appt={a.id}
+                        data-col={ci}
+                        onClick={() => onOpen(a)}
+                        className={cn(
+                          'absolute z-[4] overflow-hidden border-0 px-1.5 py-0.5 text-left',
+                          BLOCK_CLASS[a.status],
+                          a.status === 'cancelled' && 'opacity-70',
+                          movable(a, c) && 'cursor-grab touch-none select-none',
+                          ghost?.a.id === a.id &&
+                            'opacity-40 outline-2 outline-offset-[-2px] outline-ink outline-dashed',
+                        )}
+                        style={{
+                          top: y(s) + 1,
+                          height: Math.max(y(e) - y(s) - 2, 16),
+                          left: `calc(${(lane / of) * 100}% + 2px)`,
+                          width: `calc(${100 / of}% - 4px)`,
+                        }}
                       >
-                        {o.reason ?? 'Time off'}
-                      </div>
+                        <div
+                          className={cn(
+                            'truncate text-[12px] font-bold',
+                            a.status === 'cancelled' && 'line-through',
+                          )}
+                        >
+                          {a.patientName}
+                        </div>
+                        <div className="truncate text-[11px] tabular">
+                          {hm(s)}–{hm(e)}
+                          {showTherapist && ` · ${therapists.short(a.therapistId)}`}
+                          {a.visitType === 'home' && ' · Home'}
+                          {b && ` · ${b.code}`}
+                        </div>
+                      </button>
                     );
                   })}
-                {lanes(c.appts).map(({ a, lane, of }) => {
-                  const s = minutesOf(a.startsAt);
-                  const e = minutesOf(a.endsAt);
-                  const b = branch.byId(a.branchId);
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => onOpen(a)}
-                      className={cn(
-                        'absolute z-[4] overflow-hidden border-0 px-1.5 py-0.5 text-left',
-                        BLOCK_CLASS[a.status],
-                        a.status === 'cancelled' && 'opacity-70',
-                      )}
-                      style={{
-                        top: y(s) + 1,
-                        height: Math.max(y(e) - y(s) - 2, 16),
-                        left: `calc(${(lane / of) * 100}% + 2px)`,
-                        width: `calc(${100 / of}% - 4px)`,
-                      }}
-                    >
-                      <div
-                        className={cn(
-                          'truncate text-[12px] font-bold',
-                          a.status === 'cancelled' && 'line-through',
-                        )}
-                      >
-                        {a.patientName}
-                      </div>
-                      <div className="truncate text-[11px] tabular">
-                        {hm(s)}–{hm(e)}
-                        {showTherapist && ` · ${therapists.short(a.therapistId)}`}
-                        {a.visitType === 'home' && ' · Home'}
-                        {b && ` · ${b.code}`}
-                      </div>
-                    </button>
-                  );
-                })}
-                {c.day === today && now >= DAY_START && now <= DAY_END && (
-                  <div
-                    className="pointer-events-none absolute inset-x-0 z-[5] h-0.5 bg-ink"
-                    style={{ top: y(now) }}
-                  />
-                )}
+                  {c.day === today && now >= DAY_START && now <= DAY_END && (
+                    <div
+                      className="pointer-events-none absolute inset-x-0 z-[5] h-0.5 bg-ink"
+                      style={{ top: y(now) }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+            {range && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute z-[6] flex items-start border-2 border-dashed border-ink bg-accent-200/70 px-1.5 py-0.5 text-[11px] font-bold tabular"
+                style={{
+                  top: y(range.from),
+                  height: (range.to - range.from) * PX_PER_MIN,
+                  left: `calc(${(range.col / columns.length) * 100}% + 3px)`,
+                  width: `calc(${100 / columns.length}% - 6px)`,
+                }}
+              >
+                New · {hm(range.from)}–{hm(range.to)}
               </div>
-            );
-          })}
+            )}
+            {ghost && (
+              <div
+                role="status"
+                className={cn(
+                  'pointer-events-none absolute z-[7] flex flex-col overflow-hidden border-2 border-l-4 px-1.5 py-0.5 shadow-press',
+                  ghost.clash || ghost.past
+                    ? 'border-danger bg-danger-bg text-danger-fg'
+                    : ghost.outside
+                      ? 'border-ink bg-warn-bg text-warn-fg'
+                      : 'border-ink bg-accent text-ink',
+                )}
+                style={{
+                  top: y(ghost.start) + 1,
+                  height: Math.max(ghost.duration * PX_PER_MIN - 2, 16),
+                  left: `calc(${(ghost.col / columns.length) * 100}% + 3px)`,
+                  width: `calc(${100 / columns.length}% - 6px)`,
+                }}
+              >
+                <span className="truncate text-[12px] font-bold">{ghost.a.patientName}</span>
+                <span className="truncate text-[11px] font-semibold tabular">
+                  {ghost.past
+                    ? 'In the past'
+                    : ghost.clash
+                      ? `Clashes with ${ghost.clash.kind === 'time-off' ? 'time off' : ghost.clash.name}`
+                      : `${hm(ghost.start)}–${hm(ghost.start + ghost.duration)}${ghost.outside ? ' · outside hours' : ''}`}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
