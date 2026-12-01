@@ -76,7 +76,8 @@ describe('users & roles (L2 shapes, mock mode)', () => {
     await user.click(screen.getByRole('button', { name: 'Join ATP Rehab' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect((await screen.findAllByText('Amit Joshi')).length).toBeGreaterThan(0);
-  });
+    // Long flow (invite, sign out, accept): ~2 s alone, over 5 s when every suite runs at once.
+  }, 15_000);
 
   it('deactivates a member', async () => {
     await signInAs('owner');

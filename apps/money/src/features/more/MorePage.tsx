@@ -27,7 +27,7 @@ export function MorePage() {
         })}
         <Link to="/account" className={row}>
           <UserRound aria-hidden size={20} className="w-6" />
-          <span className="flex-1">My account</span>
+          <span className="flex-1">My profile</span>
           <ChevronRight aria-hidden size={18} className="text-neutral-500" />
         </Link>
         {showUsers && (
@@ -39,7 +39,7 @@ export function MorePage() {
         )}
       </nav>
       <div className="flex items-center gap-3 border-2 border-ink bg-white p-3.5">
-        <Avatar initials={session.user.initials} />
+        <Avatar initials={session.user.initials} src={session.user.photoUrl} />
         <div className="flex-1">
           <div className="text-[15px] font-semibold">{session.user.fullName}</div>
           <div className="text-xs text-neutral-700">{session.roleLabel}</div>

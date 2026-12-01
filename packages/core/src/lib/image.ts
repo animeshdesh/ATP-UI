@@ -25,3 +25,39 @@ export async function compressImage(file: Blob): Promise<Blob> {
 }
 
 export const tooLarge = (b: Blob) => b.size > MAX_BYTES;
+
+/**
+ * Profile photos (L22): centre-cropped square, 512 px, JPEG. Always re-encoded, so the API only
+ * ever gets JPEG; throws when the browser can't read the image (e.g. HEIC on some phones).
+ */
+export async function squarePhoto(file: Blob, side = 512): Promise<Blob> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error('Could not read that photo. Try a JPEG or PNG.');
+  }
+  const crop = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = side;
+  canvas.height = side;
+  canvas
+    .getContext('2d')
+    ?.drawImage(
+      bitmap,
+      (bitmap.width - crop) / 2,
+      (bitmap.height - crop) / 2,
+      crop,
+      crop,
+      0,
+      0,
+      side,
+      side,
+    );
+  bitmap.close();
+  const out = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/jpeg', 0.85),
+  );
+  if (!out) throw new Error('Could not prepare that photo. Try another one.');
+  return out;
+}

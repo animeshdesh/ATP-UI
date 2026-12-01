@@ -10,6 +10,7 @@ import type {
   Invite,
   InvitePreview,
   Member,
+  MyProfile,
   PermissionDef,
   PermissionKey,
   Role,
@@ -51,6 +52,7 @@ export const CATALOG: PermissionDef[] = [
   P('settings.branches.manage', 'Manage branches', false, 'v2'),
   P('settings.billing.manage', 'Manage billing settings', false, 'v2'),
   P('inventory.manage', 'Inventory', false, 'v3'),
+  P('team.stats.view', "See and compare everyone's stats", false, 'v2'),
 ];
 
 const all = Object.fromEntries(CATALOG.map((p) => [p.key, 'all'])) as Record<string, 'all'>;
@@ -256,6 +258,8 @@ function fresh() {
     audit: seedAudit(),
     /** Names changed through PATCH /v1/me, by person key. */
     names: {} as Record<string, string>,
+    /** Staff profile fields and photo per person key (L22). */
+    profiles: {} as Record<string, Partial<MyProfile>>,
     seq: 100,
   };
 }
@@ -303,6 +307,7 @@ export const mockUserKey = () => USER_FOR_ROLE[mockRole()];
 /** Member id for a fixture person key (member userId = person key in the mock). */
 export const memberIdOf = (key: string) => l2.members.find((m) => m.userId === key)?.id ?? null;
 export const mockMembers = () => l2.members;
+export const mockProfiles = () => l2.profiles;
 
 export function mockScope(key: PermissionKey): Scope {
   const role = l2.roles.find((r) => r.id === ROLE_ID[mockRole()]);
@@ -329,7 +334,10 @@ function require(key: PermissionKey) {
 function person(key: string) {
   const p = PEOPLE[key]!;
   const name = l2.names[key];
-  return name ? { ...p, fullName: name, shortName: shortName(name), initials: initials(name) } : p;
+  const photoUrl = l2.profiles[key]?.photoUrl ?? null;
+  return name
+    ? { ...p, fullName: name, shortName: shortName(name), initials: initials(name), photoUrl }
+    : { ...p, photoUrl };
 }
 
 function buildSession(): Session {

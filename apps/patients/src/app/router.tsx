@@ -15,6 +15,7 @@ import { NoPermission } from '@/features/more/NoPermission';
 import { PatientProfile } from '@/features/patients/PatientProfile';
 import { PatientsPage } from '@/features/patients/PatientsPage';
 import { RolesPage } from '@/features/settings/RolesPage';
+import { CompareRoute, StaffProfileRoute, TeamRoute } from '@/features/team/TeamRoutes';
 import { Shell } from '@/layout/Shell';
 import { BranchProvider } from './branch';
 import { HeaderProvider } from './header';
@@ -123,6 +124,16 @@ export const routes: RouteObject[] = [
           </Guard>
         ),
       },
+      { path: 'team', element: <TeamRoute /> },
+      {
+        path: 'team/compare',
+        element: (
+          <Guard nav="teamCompare">
+            <CompareRoute />
+          </Guard>
+        ),
+      },
+      { path: 'team/:memberId', element: <StaffProfileRoute /> },
       { path: 'more', element: <MorePage /> },
       { path: 'account', element: <AccountRoute /> },
       { path: '*', element: <Navigate to="/" replace /> },

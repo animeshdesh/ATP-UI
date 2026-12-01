@@ -48,6 +48,11 @@ const subtitleFor = (key: NavKey, clinicName: string): string => {
       return 'Settings';
     case 'audit':
       return 'Every create, edit and delete';
+    case 'team':
+    case 'teamMember':
+      return 'Everyone at the clinic';
+    case 'teamCompare':
+      return 'Owners only';
     case 'more':
     case 'account':
       return clinicName;
@@ -108,7 +113,7 @@ export function AppShell() {
             <h1 className="text-[28px]">{title}</h1>
           </div>
           <Link to="/account" aria-label="My account" className="-m-0.5 p-0.5">
-            <Avatar initials={session.user.initials} />
+            <Avatar initials={session.user.initials} src={session.user.photoUrl} />
           </Link>
         </header>
 
@@ -202,7 +207,7 @@ function Sidebar({
           title="My account"
           className="flex min-w-0 flex-1 items-center gap-2.5 text-ink no-underline hover:text-ink"
         >
-          <Avatar initials={session.user.initials} size={36} />
+          <Avatar initials={session.user.initials} src={session.user.photoUrl} size={36} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-semibold">{session.user.fullName}</div>
             <div className="text-xs text-neutral-700">{session.roleLabel}</div>

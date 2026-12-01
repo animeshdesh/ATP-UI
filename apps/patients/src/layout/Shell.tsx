@@ -74,7 +74,7 @@ function MeAvatar() {
   const session = useAuthedSession();
   return (
     <Link to="/account" aria-label="My account" className="-m-0.5 p-0.5">
-      <Avatar initials={session.user.initials} filled size={40} />
+      <Avatar initials={session.user.initials} src={session.user.photoUrl} filled size={40} />
     </Link>
   );
 }
@@ -158,8 +158,8 @@ function Sidebar({ badge }: { badge: number }) {
   const session = useAuthedSession();
   const { can, signOut } = useSession();
   const navigate = useNavigate();
-  const main = (['calendar', 'inquiries', 'patients', 'availability'] as const).filter((k) =>
-    allowed(NAV[k], can),
+  const main = (['calendar', 'inquiries', 'patients', 'availability', 'team'] as const).filter(
+    (k) => allowed(NAV[k], can),
   );
   const showBranches = allowed(NAV.branches, can);
   const showBilling = allowed(NAV.billing, can);
@@ -188,7 +188,7 @@ function Sidebar({ badge }: { badge: number }) {
           title="My account"
           className="flex min-w-0 flex-1 items-center gap-2.5 text-ink no-underline hover:text-ink"
         >
-          <Avatar initials={session.user.initials} filled size={36} />
+          <Avatar initials={session.user.initials} src={session.user.photoUrl} filled size={36} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-semibold">{session.user.fullName}</div>
             <div className="text-xs text-neutral-700">{session.roleLabel}</div>

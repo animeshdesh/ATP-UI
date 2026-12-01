@@ -20,7 +20,7 @@ import type {
   UpdateRecurringItem,
   UpdateTransaction,
 } from '@atp/core';
-import { compressImage } from '@/lib/image';
+import { compressImage } from '@atp/core';
 import { outbox, type OutboxItem } from '@/offline/outbox';
 import { sessionKey } from '@atp/core';
 import { NetworkError, api } from './index';

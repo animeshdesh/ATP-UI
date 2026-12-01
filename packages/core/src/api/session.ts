@@ -40,7 +40,13 @@ export function sessionFromMe(me: Me): Session | ClinicPick {
   const c = me.activeClinic;
   const roleNames = c.roles.map((r) => r.name);
   return {
-    user: { key: me.user.id, fullName: name, shortName: shortName(name), initials: initials(name) },
+    user: {
+      key: me.user.id,
+      fullName: name,
+      shortName: shortName(name),
+      initials: initials(name),
+      photoUrl: me.user.photoUrl ?? null,
+    },
     role: roleKeyFrom(roleNames, c.permissions),
     roleLabel: roleNames.join(', ') || 'Member',
     clinicId: c.id,

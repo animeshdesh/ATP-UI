@@ -39,13 +39,16 @@ export type PermissionKey =
   | 'patients.clinical'
   | 'settings.branches.manage'
   | 'settings.billing.manage'
-  | 'inventory.manage';
+  | 'inventory.manage'
+  | 'team.stats.view';
 
 export interface Person {
   key: string;
   fullName: string;
   shortName: string;
   initials: string;
+  /** Profile photo, signed for an hour (L22); absent or null without one. */
+  photoUrl?: string | null;
 }
 
 export interface Session {
@@ -141,3 +144,12 @@ export type AcceptedInvite = S['AcceptedInvite'];
 export type AuditRow = S['AuditEntry'];
 export type AuditPage = S['AuditPage'];
 export type Me = S['Me'];
+
+// ── L22/L23 (team, profiles, stats; D-060, D-061) ─────────────────
+export type TeamMember = S['TeamMember'];
+export type TeamProfile = S['TeamProfile'];
+export type MemberStats = S['MemberStats'];
+export type TeamComparison = S['TeamComparison'];
+export type Badge = S['Badge'];
+export type MyProfile = S['MyProfile'];
+export type UpdateMyProfile = S['UpdateMyProfile'];

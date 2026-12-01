@@ -15,6 +15,7 @@ const me = (active: Me['activeClinic']): Me => ({
     fullName: 'Dr. Sameer Ushkewar',
     email: 'owner@atp.local',
     phone: '+919822041736',
+    photoUrl: null,
   },
   clinics: [
     { id: 'c1', name: 'ATP Rehab', memberId: 'm1' },
@@ -53,7 +54,13 @@ describe('sessionFromMe', () => {
       }),
     );
     expect(s).toMatchObject({
-      user: { key: 'u1', fullName: 'Dr. Sameer Ushkewar', shortName: 'Sameer U.', initials: 'SU' },
+      user: {
+        key: 'u1',
+        fullName: 'Dr. Sameer Ushkewar',
+        shortName: 'Sameer U.',
+        initials: 'SU',
+        photoUrl: null,
+      },
       role: 'therapist',
       roleLabel: 'Therapist',
       clinicId: 'c1',

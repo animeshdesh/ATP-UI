@@ -66,3 +66,13 @@ describe('dashboard category rows', () => {
     expect(router.state.location.search).toBe('');
   });
 });
+
+describe('dashboard sparklines', () => {
+  it('draws income, expense and net per day from the daily series', async () => {
+    await signInAs('owner');
+    renderApp('/');
+    expect(await screen.findByRole('img', { name: 'Income per day' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Expense per day' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Net per day' })).toBeInTheDocument();
+  });
+});

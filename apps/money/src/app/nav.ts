@@ -10,6 +10,7 @@ import {
   Scale,
   Tags,
   UserRound,
+  UserRoundSearch,
   type LucideIcon,
 } from 'lucide-react';
 import type { PermissionKey, RoleKey } from '@atp/core';
@@ -23,6 +24,9 @@ export type NavKey =
   | 'reports'
   | 'categories'
   | 'audit'
+  | 'team'
+  | 'teamMember'
+  | 'teamCompare'
   | 'more'
   | 'account';
 
@@ -80,8 +84,18 @@ export const NAV: Record<NavKey, NavItem> = {
     permission: 'audit.view',
     section: 'settings',
   },
+  // Shared with ATP Patients (D-060, D-061).
+  team: { path: '/team', label: 'Team', icon: UserRoundSearch, section: 'main' },
+  teamMember: { path: '/team', label: 'Profile', icon: UserRoundSearch, section: 'mobile' },
+  teamCompare: {
+    path: '/team/compare',
+    label: 'Compare',
+    icon: UserRoundSearch,
+    permission: 'team.stats.view',
+    section: 'mobile',
+  },
   more: { path: '/more', label: 'More', icon: Ellipsis, section: 'mobile' },
-  account: { path: '/account', label: 'My account', icon: UserRound, section: 'mobile' },
+  account: { path: '/account', label: 'My profile', icon: UserRound, section: 'mobile' },
 };
 
 const ROLE_LABELS: Partial<Record<RoleKey, Partial<Record<NavKey, string>>>> = {
@@ -101,7 +115,14 @@ export const TABS: Array<{ key: NavKey; label: string; icon: LucideIcon } | 'add
 ];
 
 /** Screens reached through the More tab on mobile. */
-export const MORE_KEYS: NavKey[] = ['budgets', 'recurring', 'reports', 'categories', 'audit'];
+export const MORE_KEYS: NavKey[] = [
+  'team',
+  'budgets',
+  'recurring',
+  'reports',
+  'categories',
+  'audit',
+];
 
 /** Users & roles are managed in ATP Patients (D-051); money links there. */
 export const PATIENTS_URL = 'https://patient.atprehab.si';

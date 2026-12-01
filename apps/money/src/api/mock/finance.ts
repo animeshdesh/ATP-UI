@@ -379,6 +379,14 @@ export const mockFinance = {
           .filter((t) => t.paymentMode === m && t.type === 'expense')
           .reduce((a, t) => a + t.amountPaise, 0),
       })),
+      // L24 (D-062): one zero-filled row per day of the period.
+      daily: Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => {
+        const date = addDays(from, i);
+        const day = cur.filter((t) => t.entryDate === date);
+        const sum = (type: 'income' | 'expense') =>
+          day.filter((t) => t.type === type).reduce((a, t) => a + t.amountPaise, 0);
+        return { date, incomePaise: sum('income'), expensePaise: sum('expense') };
+      }),
     } as DashboardData);
   },
 

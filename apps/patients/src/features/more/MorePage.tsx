@@ -14,7 +14,9 @@ export function MorePage() {
   usePageHeader({ title: 'More', subtitle: 'ATP Patients' });
   const users = usersNavKey(can);
   const items = [
-    ...(['availability', 'branches', 'billing'] as const).filter((k) => allowed(NAV[k], can)),
+    ...(['team', 'availability', 'branches', 'billing'] as const).filter((k) =>
+      allowed(NAV[k], can),
+    ),
     ...(users ? [users] : []),
   ];
   const row =
@@ -34,7 +36,7 @@ export function MorePage() {
         })}
         <Link to="/account" className={row}>
           <UserRound aria-hidden size={19} />
-          <span className="flex-1">My account</span>
+          <span className="flex-1">My profile</span>
           <ChevronRight aria-hidden size={17} />
         </Link>
         <a href={MONEY_URL} target="_blank" rel="noreferrer" className={row}>
@@ -44,7 +46,7 @@ export function MorePage() {
         </a>
       </div>
       <div className="flex items-center gap-3 border-2 border-ink bg-white px-4 py-3">
-        <Avatar initials={session.user.initials} filled size={40} />
+        <Avatar initials={session.user.initials} src={session.user.photoUrl} filled size={40} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-bold">{session.user.fullName}</div>
           <div className="text-sm text-neutral-700">{session.roleLabel}</div>

@@ -3,10 +3,13 @@ import { Navigate, createBrowserRouter, type RouteObject } from 'react-router';
 import {
   AccountPage,
   AuthGate,
+  ComparePage,
   InvitePage,
   LoginPage,
-  useSession,
+  StaffProfilePage,
+  TeamPage,
   type PermissionKey,
+  useSession,
 } from '@atp/core';
 import { AuditPage } from '@/features/audit/AuditPage';
 import { BudgetsPage } from '@/features/budgets/BudgetsPage';
@@ -80,6 +83,9 @@ export const routes: RouteObject[] = [
         ...page('categories', <CategoriesPage />, 'settings.categories.manage'),
       },
       { path: 'audit', ...page('audit', <AuditPage />, 'audit.view') },
+      { path: 'team', ...page('team', <TeamPage />) },
+      { path: 'team/compare', ...page('teamCompare', <ComparePage />, 'team.stats.view') },
+      { path: 'team/:memberId', ...page('teamMember', <StaffProfilePage />) },
       { path: 'more', ...page('more', <MorePage />) },
       { path: 'account', ...page('account', <AccountPage />) },
       { path: '*', element: <Navigate to="/" replace /> },

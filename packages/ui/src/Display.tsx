@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { cn } from './cn';
 import { EmptyArt, type EmptyArtKind } from './EmptyArt';
+import { Sparkline } from './Sparkline';
 import { useMotionOK } from './feedback/prefs';
 
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -88,6 +89,8 @@ export function Stat({
   income,
   danger,
   size = 'md',
+  trend,
+  trendLabel,
 }: {
   label: string;
   value: ReactNode;
@@ -95,6 +98,9 @@ export function Stat({
   income?: boolean;
   danger?: boolean;
   size?: 'sm' | 'md';
+  /** Daily values for a sparkline under the figure (D-062). */
+  trend?: number[];
+  trendLabel?: string;
 }) {
   return (
     <div
@@ -118,6 +124,9 @@ export function Stat({
           value
         )}
       </div>
+      {trend && trend.length > 1 && (
+        <Sparkline values={trend} label={trendLabel ?? `${label} per day`} />
+      )}
       {sub && <div className="mt-auto text-xs text-neutral-700">{sub}</div>}
     </div>
   );
@@ -155,22 +164,40 @@ export function Tag({
   );
 }
 
-/** Square initials avatar. */
+/** Square avatar: the person's photo when there is one, otherwise their initials. */
 export function Avatar({
   initials,
   filled = true,
   size = 40,
+  src,
+  alt = '',
 }: {
   initials: string;
   filled?: boolean;
-  size?: 34 | 36 | 40;
+  size?: 34 | 36 | 40 | 56 | 96;
+  /** Profile photo (L22); falls back to initials when missing. */
+  src?: string | null;
+  alt?: string;
 }) {
+  const text = size >= 56 ? (size >= 96 ? 'text-[32px]' : 'text-xl') : 'text-[13px]';
+  if (src)
+    return (
+      <img
+        src={src}
+        alt={alt}
+        width={size}
+        height={size}
+        style={{ width: size, height: size }}
+        className="flex-none border-2 border-ink bg-white object-cover"
+      />
+    );
   return (
     <div
       aria-hidden
       style={{ width: size, height: size }}
       className={cn(
-        'grid flex-none place-items-center text-[13px] font-extrabold',
+        'grid flex-none place-items-center font-extrabold',
+        text,
         filled ? 'bg-accent' : 'border-2 border-ink bg-white',
       )}
     >

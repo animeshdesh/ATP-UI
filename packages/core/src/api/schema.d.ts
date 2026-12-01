@@ -4122,6 +4122,151 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update your bio, qualifications, specialisations and languages */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMyProfile"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyProfile"];
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload your profile photo (JPEG, PNG or WebP, up to 2 MB, raw body) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PhotoLink"];
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Remove your profile photo */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/members": {
         parameters: {
             query?: never;
@@ -6284,6 +6429,280 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone in the clinic: name, roles, designation, branches, photo (any member) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Active clinic. Optional when the user belongs to exactly one clinic. */
+                    "x-clinic-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamMember"][];
+                    };
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone's stats side by side for a period (team.stats.view) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: {
+                    /** @description Active clinic. Optional when the user belongs to exactly one clinic. */
+                    "x-clinic-id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamComparison"];
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A colleague's profile (any member); contact details for self or settings.users.invite */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Active clinic. Optional when the user belongs to exactly one clinic. */
+                    "x-clinic-id"?: string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamProfile"];
+                    };
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/{id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stats, streak and badges for a period (self, or team.stats.view) */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: {
+                    /** @description Active clinic. Optional when the user belongs to exactly one clinic. */
+                    "x-clinic-id"?: string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemberStats"];
+                    };
+                };
+                /** @description Bad request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/transactions/defaults": {
         parameters: {
             query?: never;
@@ -7552,6 +7971,15 @@ export interface components {
                 incomePaise: number;
                 expensePaise: number;
             }[];
+            daily: {
+                /**
+                 * Format: date
+                 * @example 2026-10-14
+                 */
+                date: string;
+                incomePaise: number;
+                expensePaise: number;
+            }[];
         };
         HealthResponse: {
             /** @enum {string} */
@@ -7715,6 +8143,23 @@ export interface components {
             fullName: string;
             email: string | null;
             phone: string | null;
+            photoUrl: string | null;
+        };
+        UpdateMyProfile: {
+            bio?: string | null;
+            qualifications?: string[];
+            specialisations?: string[];
+            languages?: string[];
+        };
+        MyProfile: {
+            bio: string | null;
+            qualifications: string[];
+            specialisations: string[];
+            languages: string[];
+            photoUrl: string | null;
+        };
+        PhotoLink: {
+            photoUrl: string;
         };
         Me: {
             user: components["schemas"]["Profile"];
@@ -8215,6 +8660,143 @@ export interface components {
             permissions?: {
                 [key: string]: components["schemas"]["ScopeOrNone"];
             };
+        };
+        TeamMember: {
+            /** Format: uuid */
+            memberId: string;
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            initials: string;
+            roles: components["schemas"]["RoleRef"][];
+            designation: string | null;
+            isPartner: boolean;
+            takesAppointments: boolean;
+            branches: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+            photoUrl: string | null;
+        };
+        TeamProfile: components["schemas"]["TeamMember"] & {
+            bio: string | null;
+            qualifications: string[];
+            specialisations: string[];
+            languages: string[];
+            registrationNo: string | null;
+            joinedAt: string;
+            hours: {
+                weekday: number;
+                start: string;
+                end: string;
+                /** Format: uuid */
+                branchId: string;
+                /** @enum {string} */
+                visitType: "clinic" | "home";
+            }[];
+            contact: {
+                phone: string | null;
+                email: string | null;
+            } | null;
+            canSeeStats: boolean;
+        };
+        Badge: {
+            key: string;
+            label: string;
+            description: string;
+            /** @enum {string} */
+            group: "care" | "desk" | "money";
+            /**
+             * Format: date
+             * @example 2026-10-14
+             */
+            earnedOn: string | null;
+        };
+        MemberStats: {
+            /** Format: uuid */
+            memberId: string;
+            period: {
+                /**
+                 * Format: date
+                 * @example 2026-10-14
+                 */
+                from: string;
+                /**
+                 * Format: date
+                 * @example 2026-10-14
+                 */
+                to: string;
+            };
+            totals: {
+                appointments: number;
+                completed: number;
+                noShows: number;
+                cancelled: number;
+                closedSameDay: number;
+                withNote: number;
+                plansDone: number;
+                patients: number;
+                revenuePaise: number | null;
+                booked: number;
+                webBooked: number;
+                entries: number;
+                entriesSameDay: number;
+            };
+            daily: {
+                /**
+                 * Format: date
+                 * @example 2026-10-14
+                 */
+                date: string;
+                completed: number;
+                booked: number;
+                entries: number;
+            }[];
+            streak: {
+                /** @enum {string} */
+                kind: "care" | "entries";
+                current: number;
+                best: number;
+            };
+            badges: components["schemas"]["Badge"][];
+        };
+        TeamComparison: {
+            period: {
+                /**
+                 * Format: date
+                 * @example 2026-10-14
+                 */
+                from: string;
+                /**
+                 * Format: date
+                 * @example 2026-10-14
+                 */
+                to: string;
+            };
+            members: {
+                /** Format: uuid */
+                memberId: string;
+                name: string;
+                initials: string;
+                photoUrl: string | null;
+                totals: {
+                    appointments: number;
+                    completed: number;
+                    noShows: number;
+                    cancelled: number;
+                    closedSameDay: number;
+                    withNote: number;
+                    plansDone: number;
+                    patients: number;
+                    revenuePaise: number | null;
+                    booked: number;
+                    webBooked: number;
+                    entries: number;
+                    entriesSameDay: number;
+                };
+                dailyCompleted: number[];
+            }[];
         };
         Transaction: {
             /** Format: uuid */

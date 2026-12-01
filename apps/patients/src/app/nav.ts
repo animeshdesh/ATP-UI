@@ -6,6 +6,7 @@ import {
   Inbox,
   MapPinned,
   ShieldCheck,
+  UserRoundSearch,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -20,6 +21,8 @@ export type NavKey =
   | 'billing'
   | 'users'
   | 'roles'
+  | 'team'
+  | 'teamCompare'
   | 'more';
 
 export interface NavItem {
@@ -95,6 +98,16 @@ export const NAV: Record<NavKey, NavItem> = {
     permission: 'settings.roles.manage',
     section: 'settings',
     match: ['/settings/users'],
+  },
+  // Everyone's profiles (D-060); comparing stats is for Owners (team.stats.view, D-061).
+  team: { path: '/team', label: 'Team', icon: UserRoundSearch, section: 'main' },
+  teamCompare: {
+    path: '/team/compare',
+    label: 'Compare',
+    icon: UserRoundSearch,
+    permission: 'team.stats.view',
+    min: 'all',
+    section: 'mobile',
   },
   more: { path: '/more', label: 'More', icon: Ellipsis, section: 'mobile' },
 };

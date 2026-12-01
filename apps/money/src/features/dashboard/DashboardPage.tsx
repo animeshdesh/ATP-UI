@@ -87,6 +87,10 @@ function ClinicTiles() {
   if (!data) return <Loading />;
   const { totals: now, previousTotals: before } = data;
   const vs = (a: number, b: number) => change(a, b, vsLabel) ?? undefined;
+  // Sparklines from the daily series (L24, D-062); a single day has no line.
+  const daily = data.daily ?? [];
+  const income = daily.map((d) => d.incomePaise);
+  const expense = daily.map((d) => d.expensePaise);
   return (
     <StatGrid>
       <Stat
@@ -94,13 +98,23 @@ function ClinicTiles() {
         value={inr(now.incomePaise)}
         sub={vs(now.incomePaise, before.incomePaise)}
         income
+        trend={income}
+        trendLabel="Income per day"
       />
       <Stat
         label="Expense"
         value={inr(now.expensePaise)}
         sub={vs(now.expensePaise, before.expensePaise)}
+        trend={expense}
+        trendLabel="Expense per day"
       />
-      <Stat label="Net" value={signed(now.netPaise)} sub={vs(now.netPaise, before.netPaise)} />
+      <Stat
+        label="Net"
+        value={signed(now.netPaise)}
+        sub={vs(now.netPaise, before.netPaise)}
+        trend={daily.map((d) => d.incomePaise - d.expensePaise)}
+        trendLabel="Net per day"
+      />
       <Stat
         label="Cash in hand"
         value={signed(now.cashInHandPaise)}
