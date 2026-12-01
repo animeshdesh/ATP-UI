@@ -67,7 +67,8 @@ const METRICS: Array<{
 
 /** `/team/compare`: everyone side by side, Owners only (team.stats.view, D-061). */
 export function ComparePage() {
-  const [period, setPeriod] = useState<StatsPeriod>('month');
+  // 30 days by default: early in a month "This month" is too short for a trend.
+  const [period, setPeriod] = useState<StatsPeriod>('30d');
   const [sort, setSort] = useState<Metric>('visits');
   const range = periodRange(period);
   const { data, isPending, error } = useTeamComparison(range);
@@ -148,7 +149,11 @@ export function ComparePage() {
                     </Link>
                   </td>
                   <td className="w-[140px] px-3 py-2.5">
-                    <Sparkline values={r.dailyCompleted} label={`${r.name}: visits per day`} />
+                    {r.dailyCompleted.length > 1 ? (
+                      <Sparkline values={r.dailyCompleted} label={`${r.name}: visits per day`} />
+                    ) : (
+                      <span className="text-xs text-neutral-600">–</span>
+                    )}
                   </td>
                   {METRICS.map((m) => (
                     <td

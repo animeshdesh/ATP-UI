@@ -9,6 +9,7 @@ const REACH = 120;
 
 const initialsOf = (name: string) =>
   name
+    .replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, '')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
