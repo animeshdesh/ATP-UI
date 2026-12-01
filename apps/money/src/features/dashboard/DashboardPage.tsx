@@ -4,7 +4,12 @@ import { useDashboard, useRecurring, useSettlement, useTransactionPage } from '@
 import { useSession, inr } from '@atp/core';
 import { Button, Loading, SectionHeader, Stat, StatGrid, Tag, cn } from '@atp/ui';
 import type { AttentionItem, DashboardData, PartyRef, RecurringItem } from '@atp/core';
-import { useEditEntry, useLastSaved, useQuickAdd } from '@/features/entry/QuickAddContext';
+import {
+  repeatPrefill,
+  useEditEntry,
+  useLastSaved,
+  useQuickAdd,
+} from '@/features/entry/QuickAddContext';
 import { logPrefill, recurringStatus } from '@/features/recurring/status';
 import { EntryRow } from '@/features/transactions/EntryRow';
 import { PeriodSwitch, usePeriod } from './PeriodSwitch';
@@ -17,6 +22,8 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const recent = useTransactionPage({ limit: 5 });
   const landed = useLastSaved();
+  const add = useQuickAdd();
+  const canAdd = can('finance.entry.create');
 
   return (
     <>
@@ -50,7 +57,13 @@ export function DashboardPage() {
         ) : (
           <ul className="m-0 list-none p-0">
             {(recent.data?.items ?? []).map((t) => (
-              <EntryRow key={t.id} txn={t} onOpen={() => edit(t)} landed={t.id === landed} />
+              <EntryRow
+                key={t.id}
+                txn={t}
+                onOpen={() => edit(t)}
+                landed={t.id === landed}
+                onRepeat={canAdd ? () => add(repeatPrefill(t)) : undefined}
+              />
             ))}
           </ul>
         )}

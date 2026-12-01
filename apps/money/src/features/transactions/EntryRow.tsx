@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { ChevronRight, Lock, Paperclip } from 'lucide-react';
+import { ChevronRight, Lock, Paperclip, Pencil, Repeat2 } from 'lucide-react';
 import { PAYMENT_MODE_LABEL, type Transaction, dayOfMonth, monthShort, signedInr } from '@atp/core';
-import { cn } from '@atp/ui';
+import { SwipeReveal, cn, type SwipeAction } from '@atp/ui';
 
 interface Props {
   txn: Transaction;
@@ -13,11 +13,13 @@ interface Props {
   status?: ReactNode;
   /** Just saved from quick-add: drops in with a cyan flash (D-059). */
   landed?: boolean;
+  /** Swipe left → "Repeat today" (quick-add prefilled with this entry). */
+  onRepeat?: () => void;
 }
 
 const partyLabel = (t: Pick<Transaction, 'party'>) => t.party?.name ?? 'Clinic account';
 
-export function EntryRow({ txn, detailed, onOpen, status, landed }: Props) {
+export function EntryRow({ txn, detailed, onOpen, status, landed, onRepeat }: Props) {
   const sub = [
     txn.categoryName,
     PAYMENT_MODE_LABEL[txn.paymentMode],
@@ -84,20 +86,30 @@ export function EntryRow({ txn, detailed, onOpen, status, landed }: Props) {
     'grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 border-b border-rule text-left',
     detailed ? 'py-3' : 'py-[11px]',
   );
+  const actions: SwipeAction[] = onOpen
+    ? [
+        ...(txn.canEdit ? [{ label: 'Edit', icon: Pencil, onClick: onOpen }] : []),
+        ...(onRepeat
+          ? [{ label: 'Repeat today', icon: Repeat2, onClick: onRepeat, tone: 'accent' as const }]
+          : []),
+      ]
+    : [];
   return (
     <li className={landed ? 'animate-land motion-reduce:animate-none' : undefined}>
-      {onOpen ? (
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={`${title}, ${signedInr(txn.amountPaise, txn.type)}`}
-          className={cn(grid, 'border-x-0 border-t-0 bg-transparent text-ink hover:bg-white/60')}
-        >
-          {body}
-        </button>
-      ) : (
-        <div className={grid}>{body}</div>
-      )}
+      <SwipeReveal actions={actions}>
+        {onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`${title}, ${signedInr(txn.amountPaise, txn.type)}`}
+            className={cn(grid, 'border-x-0 border-t-0 bg-transparent text-ink hover:bg-white/60')}
+          >
+            {body}
+          </button>
+        ) : (
+          <div className={grid}>{body}</div>
+        )}
+      </SwipeReveal>
     </li>
   );
 }

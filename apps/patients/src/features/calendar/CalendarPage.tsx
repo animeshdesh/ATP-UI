@@ -12,11 +12,11 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { addDays, todayIso, useAuthedSession, useSession } from '@atp/core';
-import { Loading, Segmented, cn } from '@atp/ui';
-import { useAllHours, useCalendar } from '@/api/queries';
+import { Loading, Segmented, SwipeCommit, cn, useFeedback, useToast } from '@atp/ui';
+import { useAllHours, useCalendar, useSetStatus } from '@/api/queries';
 import { useBranch } from '@/app/branch';
 import { usePageHeader } from '@/app/header';
-import type { Appointment, TimeOff, WorkingHours } from '@/domain/types';
+import type { Appointment, StatusReason, TimeOff, WorkingHours } from '@/domain/types';
 import {
   at,
   dateOf,
@@ -31,7 +31,7 @@ import {
   WEEKDAYS,
 } from '@/lib/time';
 import { useBooking } from './booking';
-import { BLOCK_CLASS, Chip, StatusTag, useTherapistMap } from './common';
+import { BLOCK_CLASS, Chip, REASON_LABEL, StatusTag, useTherapistMap } from './common';
 
 const DAY_START = 8 * 60;
 const DAY_END = 20 * 60;
@@ -106,6 +106,7 @@ export function CalendarPage() {
       visitType: h?.visitType ?? 'clinic',
     });
   };
+  const markNoShow = useQuickNoShow();
   const notes = (a: Appointment) =>
     navigate(`/patients/${a.patientId}?tab=notes&appointment=${a.id}`);
 
@@ -159,6 +160,7 @@ export function CalendarPage() {
             showTherapist={ids.length > 1}
             onOpen={(a) => booking.openDetail(a)}
             onStatus={(a, m) => booking.openDetail(a, m)}
+            onNoShow={markNoShow}
             onNotes={can('patients.clinical') ? notes : undefined}
             onFree={(m) => newAt(ids.length === 1 ? ids[0] : undefined, date, m)}
           />
@@ -342,6 +344,7 @@ function Agenda({
   showTherapist,
   onOpen,
   onStatus,
+  onNoShow,
   onNotes,
   onFree,
 }: {
@@ -353,10 +356,14 @@ function Agenda({
   showTherapist: boolean;
   onOpen: (a: Appointment) => void;
   onStatus: (a: Appointment, mode: 'complete' | 'no_show') => void;
+  /** No-show with a reason picked right on the card, Undo in the toast. */
+  onNoShow: (a: Appointment, reason: StatusReason) => Promise<void>;
   onNotes?: (a: Appointment) => void;
   onFree: (m: number) => void;
 }) {
   const branch = useBranch();
+  // The card asking "Why no-show?" (after a left swipe or the No-show button).
+  const [asking, setAsking] = useState<string | null>(null);
   const therapists = useTherapistMap();
   const today = todayIso();
   const now = nowMinutes();
@@ -445,82 +452,132 @@ function Agenda({
             );
           const a = r.a;
           const b = branch.byId(a.branchId);
+          const open = a.status === 'confirmed' && date <= today;
           return (
-            <div
+            <SwipeCommit
               key={a.id}
-              className="grid grid-cols-[50px_minmax(0,1fr)] gap-2.5 border-b border-rule py-2.5"
+              className="border-b border-rule"
+              right={
+                open
+                  ? {
+                      label: 'Mark done',
+                      icon: Check,
+                      tone: 'ink',
+                      onCommit: () => onStatus(a, 'complete'),
+                    }
+                  : undefined
+              }
+              left={
+                open
+                  ? {
+                      label: 'No-show',
+                      icon: UserX,
+                      tone: 'danger',
+                      onCommit: () => setAsking(a.id),
+                    }
+                  : undefined
+              }
             >
-              <div className="pt-1 leading-tight tabular">
-                <div className="text-base font-extrabold">{hm(minutesOf(a.startsAt))}</div>
-                <div className="text-xs text-neutral-700">{hm(minutesOf(a.endsAt))}</div>
-              </div>
-              <div
-                className={cn(
-                  'flex min-w-0 flex-col gap-2 border-l-4 pl-2.5',
-                  a.status === 'confirmed'
-                    ? 'border-accent'
-                    : a.status === 'no_show'
-                      ? 'border-danger'
-                      : 'border-neutral-300',
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => onOpen(a)}
-                  className="flex min-h-11 flex-col justify-center gap-1 border-0 bg-transparent p-0 py-0.5 text-left text-ink"
+              <div className="grid grid-cols-[50px_minmax(0,1fr)] gap-2.5 bg-canvas py-2.5">
+                <div className="pt-1 leading-tight tabular">
+                  <div className="text-base font-extrabold">{hm(minutesOf(a.startsAt))}</div>
+                  <div className="text-xs text-neutral-700">{hm(minutesOf(a.endsAt))}</div>
+                </div>
+                <div
+                  className={cn(
+                    'flex min-w-0 flex-col gap-2 border-l-4 pl-2.5',
+                    a.status === 'confirmed'
+                      ? 'border-accent'
+                      : a.status === 'no_show'
+                        ? 'border-danger'
+                        : 'border-neutral-300',
+                  )}
                 >
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={cn(
-                        'text-base font-bold',
-                        a.status === 'cancelled' && 'line-through',
-                      )}
-                    >
-                      {a.patientName}
-                    </span>
-                    <StatusTag status={a.status} />
-                  </span>
-                  <span className="flex flex-wrap items-center gap-2 text-[13px] text-neutral-700">
-                    {showTherapist && (
-                      <span className="font-semibold text-ink">
-                        {therapists.short(a.therapistId)}
+                  <button
+                    type="button"
+                    onClick={() => onOpen(a)}
+                    className="flex min-h-11 flex-col justify-center gap-1 border-0 bg-transparent p-0 py-0.5 text-left text-ink"
+                  >
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          'text-base font-bold',
+                          a.status === 'cancelled' && 'line-through',
+                        )}
+                      >
+                        {a.patientName}
                       </span>
-                    )}
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1 border border-divider px-1.5 text-xs text-ink',
-                        a.visitType === 'home' ? 'bg-accent-100' : 'bg-white',
-                      )}
-                    >
-                      {a.visitType === 'home' ? (
-                        <House aria-hidden size={12} />
-                      ) : (
-                        <Stethoscope aria-hidden size={12} />
-                      )}
-                      {a.visitType === 'home' ? 'Home visit' : 'Clinic'}
+                      <StatusTag status={a.status} />
                     </span>
-                    {branch.current === 'all' && b && (
-                      <span className="text-xs text-ink">{b.name}</span>
-                    )}
-                  </span>
-                </button>
-                {a.status === 'confirmed' && date <= today && (
-                  <div className={cn('grid gap-1.5', onNotes ? 'grid-cols-3' : 'grid-cols-2')}>
-                    <QuickButton icon={Check} onClick={() => onStatus(a, 'complete')}>
-                      Completed
-                    </QuickButton>
-                    <QuickButton icon={UserX} onClick={() => onStatus(a, 'no_show')}>
-                      No-show
-                    </QuickButton>
-                    {onNotes && (
-                      <QuickButton icon={NotebookPen} onClick={() => onNotes(a)}>
-                        Notes
-                      </QuickButton>
-                    )}
-                  </div>
-                )}
+                    <span className="flex flex-wrap items-center gap-2 text-[13px] text-neutral-700">
+                      {showTherapist && (
+                        <span className="font-semibold text-ink">
+                          {therapists.short(a.therapistId)}
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1 border border-divider px-1.5 text-xs text-ink',
+                          a.visitType === 'home' ? 'bg-accent-100' : 'bg-white',
+                        )}
+                      >
+                        {a.visitType === 'home' ? (
+                          <House aria-hidden size={12} />
+                        ) : (
+                          <Stethoscope aria-hidden size={12} />
+                        )}
+                        {a.visitType === 'home' ? 'Home visit' : 'Clinic'}
+                      </span>
+                      {branch.current === 'all' && b && (
+                        <span className="text-xs text-ink">{b.name}</span>
+                      )}
+                    </span>
+                  </button>
+                  {open && asking === a.id ? (
+                    <div
+                      role="group"
+                      aria-label={`Why no-show? ${a.patientName}`}
+                      className="flex flex-col gap-1.5 border-2 border-danger-fg bg-danger-bg p-2"
+                    >
+                      <span className="text-xs font-bold text-danger-fg">Why no-show?</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(Object.keys(REASON_LABEL) as StatusReason[]).map((reason) => (
+                          <Chip
+                            key={reason}
+                            active={false}
+                            onClick={() => {
+                              setAsking(null);
+                              void onNoShow(a, reason);
+                            }}
+                          >
+                            {REASON_LABEL[reason]}
+                          </Chip>
+                        ))}
+                        <Chip active={false} muted onClick={() => setAsking(null)}>
+                          Not a no-show
+                        </Chip>
+                      </div>
+                    </div>
+                  ) : (
+                    open && (
+                      <div className={cn('grid gap-1.5', onNotes ? 'grid-cols-3' : 'grid-cols-2')}>
+                        <QuickButton icon={Check} onClick={() => onStatus(a, 'complete')}>
+                          Completed
+                        </QuickButton>
+                        <QuickButton icon={UserX} onClick={() => setAsking(a.id)}>
+                          No-show
+                        </QuickButton>
+                        {onNotes && (
+                          <QuickButton icon={NotebookPen} onClick={() => onNotes(a)}>
+                            Notes
+                          </QuickButton>
+                        )}
+                      </div>
+                    )
+                  )}
+                </div>
               </div>
-            </div>
+            </SwipeCommit>
           );
         })}
       </div>
@@ -529,6 +586,34 @@ function Agenda({
       </div>
     </>
   );
+}
+
+/** No-show from the agenda: one tap on a reason, Undo in the toast (D-059). */
+function useQuickNoShow() {
+  const setStatus = useSetStatus();
+  const toast = useToast();
+  const feedback = useFeedback();
+  const fail = (e: unknown) => {
+    feedback('error');
+    toast(e instanceof Error ? e.message : 'Could not save.', { danger: true });
+  };
+  return async (a: Appointment, reason: StatusReason) => {
+    try {
+      await setStatus.mutateAsync({ id: a.id, change: { status: 'no_show', reason, note: null } });
+      feedback('stamp');
+      toast(`Marked no-show · ${a.patientName}`, {
+        action: {
+          label: 'Undo',
+          onClick: () =>
+            setStatus
+              .mutateAsync({ id: a.id, change: { status: 'confirmed' } })
+              .then(() => toast('Status reset to confirmed'), fail),
+        },
+      });
+    } catch (e) {
+      fail(e);
+    }
+  };
 }
 
 function QuickButton({

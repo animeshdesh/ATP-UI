@@ -93,5 +93,15 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
 export const useQuickAdd = () => use(EntryContext).add;
 /** Opens an existing entry for editing. */
 export const useEditEntry = () => use(EntryContext).edit;
+/** "Repeat today": the same entry again, dated today (category, amount, mode, who, description). */
+export const repeatPrefill = (t: Transaction): QuickAddPrefill => ({
+  type: t.type,
+  categoryId: t.categoryId,
+  amountPaise: t.amountPaise,
+  paymentMode: t.paymentMode,
+  partyMemberId: t.party?.memberId ?? null,
+  ...(t.description ? { description: t.description } : {}),
+});
+
 /** The entry quick-add just saved (cleared after a few seconds). */
 export const useLastSaved = () => use(LastSavedContext);

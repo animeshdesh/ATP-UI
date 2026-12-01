@@ -10,7 +10,12 @@ import {
   inr,
 } from '@atp/core';
 import { Button, EmptyState, Loading, Note, Segmented, Select, Stat, StatGrid } from '@atp/ui';
-import { useEditEntry, useLastSaved } from '@/features/entry/QuickAddContext';
+import {
+  repeatPrefill,
+  useEditEntry,
+  useLastSaved,
+  useQuickAdd,
+} from '@/features/entry/QuickAddContext';
 import { PendingEntries } from '@/offline/PendingEntries';
 import { EntryRow } from './EntryRow';
 
@@ -44,6 +49,8 @@ export function TransactionsPage() {
       { replace: true },
     );
   const landed = useLastSaved();
+  const add = useQuickAdd();
+  const canAdd = can('finance.entry.create');
   const [mode, setMode] = useState('');
   const [person, setPerson] = useState('');
   const deferredSearch = useDeferredValue(search.trim());
@@ -148,7 +155,14 @@ export function TransactionsPage() {
       ) : rows.length > 0 ? (
         <ul className="m-0 flex list-none flex-col p-0" aria-label="Entries">
           {rows.map((t) => (
-            <EntryRow key={t.id} txn={t} detailed onOpen={() => edit(t)} landed={t.id === landed} />
+            <EntryRow
+              key={t.id}
+              txn={t}
+              detailed
+              onOpen={() => edit(t)}
+              landed={t.id === landed}
+              onRepeat={canAdd ? () => add(repeatPrefill(t)) : undefined}
+            />
           ))}
         </ul>
       ) : (
