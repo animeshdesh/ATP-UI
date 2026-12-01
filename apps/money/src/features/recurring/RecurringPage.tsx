@@ -8,6 +8,7 @@ import {
   Dialog,
   Field,
   Input,
+  Ladder,
   Loading,
   Note,
   Select,
@@ -41,6 +42,16 @@ export function RecurringPage() {
         <Stat size="sm" label="Overdue" value={overdue} danger={overdue > 0} />
         <Stat size="sm" label="Expected" value={inr(expected)} />
       </StatGrid>
+      {data.length > 0 && (
+        <Ladder
+          total={data.length}
+          done={logged}
+          label={`${logged} of ${data.length} recurring items logged this month`}
+          titles={[...data.filter((r) => r.logged), ...data.filter((r) => !r.logged)].map(
+            (r) => r.name,
+          )}
+        />
+      )}
       <ul className="m-0 flex list-none flex-col p-0">
         {statuses.map(({ r, s }) => (
           <li

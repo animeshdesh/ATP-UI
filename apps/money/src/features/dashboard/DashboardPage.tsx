@@ -2,7 +2,7 @@ import { Check, Lock, TriangleAlert } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { useDashboard, useRecurring, useSettlement, useTransactionPage } from '@/api/queries';
 import { useSession, inr } from '@atp/core';
-import { Button, Loading, SectionHeader, Stat, StatGrid, Tag, cn } from '@atp/ui';
+import { Button, Ladder, Loading, SectionHeader, Stat, StatGrid, Tag, cn } from '@atp/ui';
 import type { AttentionItem, DashboardData, PartyRef, RecurringItem } from '@atp/core';
 import {
   repeatPrefill,
@@ -310,6 +310,18 @@ function ClinicSections() {
                 </Button>
               }
             />
+            {recurring.length > 0 && (
+              <Ladder
+                className="mt-2.5"
+                total={recurring.length}
+                done={logged}
+                label={`${logged} of ${recurring.length} recurring items logged`}
+                titles={[
+                  ...recurring.filter((r) => r.logged),
+                  ...recurring.filter((r) => !r.logged),
+                ].map((r) => r.name)}
+              />
+            )}
             {pending.slice(0, 3).map((r) => {
               const st = recurringStatus(r);
               return (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CalendarPlus,
   ChevronLeft,
@@ -12,7 +12,19 @@ import {
 } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { PAYMENT_MODE_LABEL, inr, todayIso, useAuthedSession, useSession } from '@atp/core';
-import { Avatar, Button, Dialog, Field, Input, Loading, cn, useToast } from '@atp/ui';
+import {
+  Avatar,
+  Button,
+  Dialog,
+  Field,
+  Input,
+  Ladder,
+  Loading,
+  Tag,
+  cn,
+  useCelebrate,
+  useToast,
+} from '@atp/ui';
 import { useCreateNote, useNotes, usePatient, useUpdatePatient } from '@/api/queries';
 import { useBranch } from '@/app/branch';
 import { usePageHeader } from '@/app/header';
@@ -69,6 +81,7 @@ export function PatientProfile() {
   const { data, isPending, error } = usePatient(id);
   const booking = useBooking();
   const p = data?.patient;
+  usePlanCelebration(p);
 
   usePageHeader({
     title: 'Patient',
@@ -260,6 +273,23 @@ function VisitPayment({ a }: { a: PatientVisit }) {
 }
 
 /** Planned course (D-053): sessions done across therapists against the plan. */
+/**
+ * Confetti and the success sound when a patient's sessions reach the plan while their profile is
+ * open, whichever tab the visit was completed from (D-059).
+ */
+function usePlanCelebration(p: Profile['patient'] | undefined) {
+  const celebrate = useCelebrate();
+  const last = useRef<{ id: string; done: number } | null>(null);
+  useEffect(() => {
+    if (!p) return;
+    const before = last.current;
+    const plan = p.plannedSessions;
+    if (before?.id === p.id && plan && before.done < plan && p.sessionsDone >= plan)
+      celebrate(document.querySelector('[data-plan-card]'));
+    last.current = { id: p.id, done: p.sessionsDone };
+  }, [p, celebrate]);
+}
+
 function PlanCard({ data }: { data: Profile }) {
   const { can } = useSession();
   const p = data.patient;
@@ -269,21 +299,25 @@ function PlanCard({ data }: { data: Profile }) {
   return (
     <Card title="Treatment plan">
       {plan ? (
-        <div className="flex flex-col gap-1.5">
+        <div data-plan-card className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-lg font-extrabold">
+            <span className="flex flex-wrap items-baseline gap-2 text-lg font-extrabold">
               {Math.min(done, plan)} of {plan} sessions
+              {done * 2 >= plan && done < plan && (
+                <Tag tone="warn" className="animate-stamp self-center">
+                  Halfway
+                </Tag>
+              )}
             </span>
             <span className="font-bold tabular">
               {done >= plan ? 'Plan complete' : `${plan - done} left`}
             </span>
           </div>
-          <div className="h-2 border border-ink bg-white">
-            <div
-              className="h-full bg-accent"
-              style={{ width: `${Math.min(done / plan, 1) * 100}%` }}
-            />
-          </div>
+          <Ladder
+            total={plan}
+            done={Math.min(done, plan)}
+            label={`${Math.min(done, plan)} of ${plan} sessions done`}
+          />
         </div>
       ) : (
         <div className="text-sm text-neutral-700">

@@ -17,6 +17,8 @@ export {
 export { Dialog, Sheet } from './Overlay';
 export { ToastProvider, useToast, type ToastAction, type ToastOptions } from './Toast';
 export { Switch } from './Switch';
+export { Ladder } from './Ladder';
+export { burstConfetti, useCelebrate } from './celebrate';
 export { SwipeCommit, SwipeReveal, type SwipeAction, type SwipeSide } from './Swipeable';
 export { revealOpens, swipeOutcome } from './swipe';
 export { FeedbackProvider } from './feedback/FeedbackProvider';
