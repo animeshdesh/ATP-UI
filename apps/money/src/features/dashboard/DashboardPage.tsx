@@ -1,10 +1,10 @@
 import { Check, Lock, TriangleAlert } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useDashboard, useRecurring, useSettlement, useTransactionPage } from '@/api/queries';
 import { useSession, inr } from '@atp/core';
 import { Button, Loading, SectionHeader, Stat, StatGrid, Tag, cn } from '@atp/ui';
 import type { AttentionItem, DashboardData, PartyRef, RecurringItem } from '@atp/core';
-import { useEditEntry, useQuickAdd } from '@/features/entry/QuickAddContext';
+import { useEditEntry, useLastSaved, useQuickAdd } from '@/features/entry/QuickAddContext';
 import { logPrefill, recurringStatus } from '@/features/recurring/status';
 import { EntryRow } from '@/features/transactions/EntryRow';
 import { PeriodSwitch, usePeriod } from './PeriodSwitch';
@@ -16,6 +16,7 @@ export function DashboardPage() {
   const edit = useEditEntry();
   const navigate = useNavigate();
   const recent = useTransactionPage({ limit: 5 });
+  const landed = useLastSaved();
 
   return (
     <>
@@ -45,11 +46,11 @@ export function DashboardPage() {
           }
         />
         {recent.isPending ? (
-          <Loading />
+          <Loading variant="rows" label="Loading entries" />
         ) : (
           <ul className="m-0 list-none p-0">
             {(recent.data?.items ?? []).map((t) => (
-              <EntryRow key={t.id} txn={t} onOpen={() => edit(t)} />
+              <EntryRow key={t.id} txn={t} onOpen={() => edit(t)} landed={t.id === landed} />
             ))}
           </ul>
         )}
@@ -217,23 +218,28 @@ function ClinicSections() {
           {breakdown.length === 0 && (
             <div className="py-3 text-sm text-neutral-700">No expenses in this period.</div>
           )}
-          {breakdown.map((b) => {
+          {breakdown.map((b, i) => {
             const mom = b.previousPaise
               ? Math.round(((b.amountPaise - b.previousPaise) / b.previousPaise) * 100)
               : null;
             return (
-              <div
+              <Link
                 key={b.categoryId}
-                className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-rule py-2.5"
+                to={`/transactions?category=${b.categoryId}`}
+                aria-label={`${b.name}, ${inr(b.amountPaise)}: open entries`}
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-rule py-2.5 text-ink no-underline hover:bg-white/60 hover:text-ink"
               >
                 <div className="text-sm">{b.name}</div>
                 <div className="text-right text-sm font-extrabold tabular">
                   {inr(b.amountPaise)}
                 </div>
-                <div className="h-2 self-center bg-accent-100">
+                <div className="h-2 self-center overflow-hidden bg-accent-100">
                   <div
-                    className="h-2 bg-accent"
-                    style={{ width: `${((b.amountPaise / maxSpent) * 100).toFixed(1)}%` }}
+                    className="h-2 origin-left bg-accent transition-transform duration-(--dur-slow) ease-(--ease-glide)"
+                    style={{
+                      transform: `scaleX(${(b.amountPaise / maxSpent).toFixed(3)})`,
+                      transitionDelay: `${i * 40}ms`,
+                    }}
                   />
                 </div>
                 <div
@@ -244,7 +250,7 @@ function ClinicSections() {
                 >
                   {mom === null ? 'new' : `${mom > 0 ? '+' : ''}${mom}%`}
                 </div>
-              </div>
+              </Link>
             );
           })}
         </section>

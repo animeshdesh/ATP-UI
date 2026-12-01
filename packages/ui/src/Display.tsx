@@ -1,5 +1,53 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from './cn';
+import { useMotionOK } from './feedback/prefs';
+
+const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+/**
+ * A figure whose digits roll to a new value (D-059). Each digit is a column of 0–9 kept by its
+ * place from the right, so a change slides only the digits that moved. Without motion (reduced
+ * motion, jsdom) it is plain text; screen readers always get the plain value.
+ */
+export function Rolling({ value, className }: { value: string; className?: string }) {
+  const motionOK = useMotionOK();
+  if (!motionOK) return <span className={className}>{value}</span>;
+  const chars = Array.from(value);
+  return (
+    <span className={cn('relative inline-flex', className)}>
+      <span className="sr-only">{value}</span>
+      <span aria-hidden className="inline-flex leading-none">
+        {chars.map((ch, i) => {
+          const place = chars.length - 1 - i;
+          if (!/\d/.test(ch))
+            return (
+              <span key={`c${place}${ch}`} className="inline-block h-[1em]">
+                {ch}
+              </span>
+            );
+          const style: CSSProperties = {
+            transform: `translateY(-${ch}em)`,
+            transitionDelay: `${place * 20}ms`,
+          };
+          return (
+            <span key={`d${place}`} className="inline-block h-[1em] overflow-hidden">
+              <span
+                className="block transition-transform duration-(--dur-slow) ease-(--ease-glide)"
+                style={style}
+              >
+                {DIGITS.map((d) => (
+                  <span key={d} className="block h-[1em]">
+                    {d}
+                  </span>
+                ))}
+              </span>
+            </span>
+          );
+        })}
+      </span>
+    </span>
+  );
+}
 
 /** Ink-bordered white box. */
 export function Panel({ className, children }: { className?: string; children: ReactNode }) {
@@ -63,7 +111,11 @@ export function Stat({
           danger && 'text-danger-fg',
         )}
       >
-        {value}
+        {typeof value === 'string' || typeof value === 'number' ? (
+          <Rolling value={String(value)} />
+        ) : (
+          value
+        )}
       </div>
       {sub && <div className="mt-auto text-xs text-neutral-700">{sub}</div>}
     </div>
@@ -134,7 +186,48 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <div className="py-7 text-sm text-neutral-700">{children}</div>;
 }
 
-export function Loading({ label = 'Loading' }: { label?: string }) {
+const LINE_WIDTHS = [
+  ['62%', '38%'],
+  ['48%', '30%'],
+  ['56%', '34%'],
+  ['66%', '44%'],
+];
+
+/**
+ * Loading placeholder. `rows` draws the outline of list rows (date, two lines, amount) pulsing one
+ * after another, so the list doesn't jump when data arrives.
+ */
+export function Loading({
+  label = 'Loading',
+  variant = 'blocks',
+  rows = 4,
+}: {
+  label?: string;
+  variant?: 'blocks' | 'rows';
+  rows?: number;
+}) {
+  if (variant === 'rows')
+    return (
+      <div role="status" aria-label={label} className="flex flex-col">
+        {Array.from({ length: rows }, (_, i) => {
+          const [a, b] = LINE_WIDTHS[i % LINE_WIDTHS.length]!;
+          return (
+            <div
+              key={i}
+              className="grid animate-pulse grid-cols-[40px_minmax(0,1fr)_64px] items-center gap-3 border-b border-rule py-3"
+              style={{ animationDelay: `${i * 160}ms` }}
+            >
+              <div className="h-9 w-7 bg-neutral-200" />
+              <div className="flex flex-col gap-1.5">
+                <div className="h-3 bg-neutral-200" style={{ width: a }} />
+                <div className="h-2.5 bg-neutral-200" style={{ width: b }} />
+              </div>
+              <div className="h-3 bg-neutral-200" />
+            </div>
+          );
+        })}
+      </div>
+    );
   return (
     <div role="status" className="flex flex-col gap-3 py-2" aria-label={label}>
       {[0, 1, 2].map((i) => (

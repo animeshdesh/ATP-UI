@@ -24,6 +24,10 @@ Screens are built ahead of the contract on the in-memory mock (D-012); an F3 lev
 | F10   | Staff phone features: account, member edit, install tip, dues + plan, push         | backend L15, L16      | released 2026-11-03                  |
 | F11   | Bills: issue, share, void; Settings → Billing; /verify                             | backend L17           | rebased on main; release pending     |
 | F12   | Packages on pay later, part payments (Collect any amount)                          | backend L18           | released 2026-11-03                  |
+| F13   | Feel: motion tokens, sound + haptics, press, rolling totals, landing row + Undo    | —                     | done (branch `interaction-pass`)     |
+| F14   | Play: swipes, calendar drag, ladders, view transitions, settlement beam, drawings  | F13                   | todo                                 |
+| F15   | Team + staff profiles (`/team`, `/team/:id`, My profile, photo)                    | backend L22, F11      | todo                                 |
+| F16   | Recognition + trends: streaks, badges, owner comparison, sparklines                | backend L23, L24      | todo                                 |
 
 ## F0 — Design import · `done`
 
@@ -127,6 +131,22 @@ Release B (needs backend L15 dues + plan, L16 push):
 - [x] Mock mirrors `app.patient_charges` (own sale money pays its package first, then oldest first); `dues.test.tsx` part collect + pay-later package — 2026-11-03
 - [x] D-058: Write off on the appointment sheet for a completed visit with something pending (Owner, Front desk), with a confirmation; part-paid visits read "₹500 of ₹800 paid" — 2026-11-03
 - [x] Per Animesh: the Patients list shows every patient whatever branch is picked; the picker filters Calendar and Inquiries only. Payment branch chips unchanged — 2026-11-03
+
+## F13 — Feel · `done` (D-059)
+
+From the Interaction Pass proposal (artifact `EJXDJeEZC5jHLcksuECTjD`), all phases approved 2026-12-01.
+
+- [x] `motion` 14.14.0 (root dependency) through `MotionProvider` (`LazyMotion strict`, `domMax` in its own chunk, `reducedMotion="user"`); dev build: main chunk +38 KB money / +36 KB patients, `motionFeatures` chunk 104 KB — 2026-12-01
+- [x] Tokens in `packages/ui/src/styles.css`: `shadow-press`, `ease-glide`, `ease-snap`, `animate-stamp|land|toast-out`, `--dur-fast|base|slow`, reduced-motion rule — 2026-12-01
+- [x] `@atp/ui` feedback: `FeedbackProvider` (per person per phone `atp.prefs.{userKey}`: sounds, haptics, celebrations; all on), `useFeedback`, Web Audio synth (`tap/save/stamp/success/error`, no files), `navigator.vibrate` + iOS 18 switch-checkbox haptic, `useMotionOK` (false in jsdom) — 2026-12-01
+- [x] My account: "On this phone" switches (both apps); new `Switch` — 2026-12-01
+- [x] Press feel: primary buttons and both tab-bar + buttons press into a 3 px ink shadow; outline/ghost buttons and chips dip 1 px — 2026-12-01
+- [x] `Rolling` digits in every `Stat` (plain text without motion, sr-only value) — 2026-12-01
+- [x] Dashboard: category bars scale with a 40 ms stagger; rows open `/transactions?category=…` (Entries category filter now in the URL) — 2026-12-01
+- [x] `Loading variant="rows"` on Dashboard, Entries, Patients — 2026-12-01
+- [x] Quick-add: save sound/haptic, new row lands with a cyan flash, toast Undo (deletes the saved entry or drops the outbox item); `Toast` takes up to two actions and slides out — 2026-12-01
+- [ ] Sync the press shadow into the Claude Design project (needs `/design-login`)
+- Skipped: exit animations on `Sheet`/`Dialog`: callers unmount them, so an exit needs every call site changed; enter animations stay.
 
 ## F11 — Bills · `done` (backend L17, D-056)
 

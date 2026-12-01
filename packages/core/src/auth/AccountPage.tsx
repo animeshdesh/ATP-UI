@@ -1,6 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { Avatar, Button, Field, Input, Panel, SectionHeader, useToast } from '@atp/ui';
+import {
+  Avatar,
+  Button,
+  Field,
+  Input,
+  Panel,
+  SectionHeader,
+  Switch,
+  playHaptic,
+  playSound,
+  useFeedbackPrefs,
+  useToast,
+} from '@atp/ui';
 import { auth } from '../api/auth';
 import { useAuthedSession, useSession } from '../session';
 
@@ -50,8 +62,45 @@ export function AccountPage({
       </div>
       <NameForm />
       <PasswordForm />
+      <ThisPhone />
       {children}
     </div>
+  );
+}
+
+/** Sounds, haptics and celebrations, per person on this phone (D-059). */
+function ThisPhone() {
+  const { prefs, setPrefs } = useFeedbackPrefs();
+  return (
+    <section aria-label="On this phone" className="flex flex-col gap-3">
+      <SectionHeader title="On this phone" />
+      <Panel className="px-4 py-1">
+        <Switch
+          label="Sounds"
+          hint="Short, quiet sounds when you save, mark a visit or finish a plan."
+          checked={prefs.sounds}
+          onChange={(sounds) => {
+            setPrefs({ sounds });
+            if (sounds) playSound('save');
+          }}
+        />
+        <Switch
+          label="Haptics"
+          hint="A light tap on the phone when an action goes through."
+          checked={prefs.haptics}
+          onChange={(haptics) => {
+            setPrefs({ haptics });
+            if (haptics) playHaptic('tap');
+          }}
+        />
+        <Switch
+          label="Celebrations"
+          hint="Confetti when a treatment plan is complete or you earn a badge."
+          checked={prefs.celebrations}
+          onChange={(celebrations) => setPrefs({ celebrations })}
+        />
+      </Panel>
+    </section>
   );
 }
 

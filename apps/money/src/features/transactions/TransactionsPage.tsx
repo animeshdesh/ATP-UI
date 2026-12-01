@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from 'react';
 import { Search } from 'lucide-react';
+import { useSearchParams } from 'react-router';
 import { useCategories, usePeople, useTransactions } from '@/api/queries';
 import {
   useSession,
@@ -9,7 +10,7 @@ import {
   inr,
 } from '@atp/core';
 import { Button, EmptyState, Loading, Note, Segmented, Select, Stat, StatGrid } from '@atp/ui';
-import { useEditEntry } from '@/features/entry/QuickAddContext';
+import { useEditEntry, useLastSaved } from '@/features/entry/QuickAddContext';
 import { PendingEntries } from '@/offline/PendingEntries';
 import { EntryRow } from './EntryRow';
 
@@ -29,7 +30,20 @@ export function TransactionsPage() {
   const edit = useEditEntry();
   const [search, setSearch] = useState('');
   const [type, setType] = useState<'' | 'income' | 'expense'>('');
-  const [categoryId, setCategoryId] = useState('');
+  // In the URL so the dashboard's category rows can open Entries filtered.
+  const [params, setParams] = useSearchParams();
+  const categoryId = params.get('category') ?? '';
+  const setCategoryId = (id: string) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (id) next.set('category', id);
+        else next.delete('category');
+        return next;
+      },
+      { replace: true },
+    );
+  const landed = useLastSaved();
   const [mode, setMode] = useState('');
   const [person, setPerson] = useState('');
   const deferredSearch = useDeferredValue(search.trim());
@@ -128,13 +142,13 @@ export function TransactionsPage() {
       <PendingEntries />
 
       {list.isPending ? (
-        <Loading />
+        <Loading variant="rows" label="Loading entries" />
       ) : list.isError ? (
         <p className="text-sm text-danger-fg">Could not load entries.</p>
       ) : rows.length > 0 ? (
         <ul className="m-0 flex list-none flex-col p-0" aria-label="Entries">
           {rows.map((t) => (
-            <EntryRow key={t.id} txn={t} detailed onOpen={() => edit(t)} />
+            <EntryRow key={t.id} txn={t} detailed onOpen={() => edit(t)} landed={t.id === landed} />
           ))}
         </ul>
       ) : (

@@ -75,7 +75,7 @@ export function PatientsPage() {
         </div>
 
         {isPending ? (
-          <Loading label="Loading patients" />
+          <Loading variant="rows" label="Loading patients" />
         ) : !rows.length ? (
           <div className="flex flex-col items-start gap-3 py-4 text-sm text-neutral-700">
             {pendingOnly

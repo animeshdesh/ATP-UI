@@ -1,4 +1,12 @@
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { NewTransaction, Transaction } from '@atp/core';
 import { EntrySheet } from './EntrySheet';
 
@@ -21,6 +29,10 @@ interface EntrySheetApi {
 }
 
 const EntryContext = createContext<EntrySheetApi>({ add: () => {}, edit: () => {} });
+/** Id of the entry quick-add just saved, for a few seconds: lists flash it as it lands. */
+const LastSavedContext = createContext<string | null>(null);
+
+const LANDED_MS = 3000;
 
 type SheetState =
   | { open: false; n: number }
@@ -49,13 +61,20 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   );
   const close = useCallback(() => setState((s) => ({ open: false, n: s.n })), []);
   const value = useMemo(() => ({ add, edit }), [add, edit]);
+  const [lastSaved, setLastSaved] = useState<string | null>(null);
+  useEffect(() => {
+    if (!lastSaved) return;
+    const t = setTimeout(() => setLastSaved(null), LANDED_MS);
+    return () => clearTimeout(t);
+  }, [lastSaved]);
   return (
     <EntryContext value={value}>
-      {children}
+      <LastSavedContext value={lastSaved}>{children}</LastSavedContext>
       {state.open && (
         <EntrySheet
           key={state.n}
           onClose={close}
+          onSaved={setLastSaved}
           {...(state.mode === 'create'
             ? {
                 mode: 'create',
@@ -74,3 +93,5 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
 export const useQuickAdd = () => use(EntryContext).add;
 /** Opens an existing entry for editing. */
 export const useEditEntry = () => use(EntryContext).edit;
+/** The entry quick-add just saved (cleared after a few seconds). */
+export const useLastSaved = () => use(LastSavedContext);

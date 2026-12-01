@@ -19,7 +19,7 @@ import {
   monthYear,
   todayIso,
 } from '@atp/core';
-import { Avatar, Button, cn } from '@atp/ui';
+import { Avatar, Button, cn, pressShadow } from '@atp/ui';
 import { brand } from '@/app/brand';
 import { useQuickAdd } from '@/features/entry/QuickAddContext';
 import { PeriodSwitch } from '@/features/dashboard/PeriodSwitch';
@@ -258,7 +258,10 @@ function TabBar({
                 type="button"
                 aria-label="Add entry"
                 onClick={() => openAdd()}
-                className="grid h-[52px] w-[60px] place-items-center border-2 border-ink bg-accent text-ink hover:bg-accent-400"
+                className={cn(
+                  'grid h-[52px] w-[60px] place-items-center border-2 border-ink bg-accent text-ink hover:bg-accent-400',
+                  pressShadow,
+                )}
               >
                 <Plus aria-hidden size={26} />
               </button>

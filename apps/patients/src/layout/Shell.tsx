@@ -4,7 +4,7 @@ import { InstallHint, useAuthedSession, useOnline, useSession } from '@atp/core'
 import { useEffect } from 'react';
 import { brand } from '@/app/brand';
 import { dropPushSubscription, setAppBadge } from '@/app/push';
-import { Avatar, Button, cn } from '@atp/ui';
+import { Avatar, Button, cn, pressShadow } from '@atp/ui';
 import { useInquiryCounts } from '@/api/queries';
 import { useBranch } from '@/app/branch';
 import { useHeaderState } from '@/app/header';
@@ -254,7 +254,10 @@ function TabBar({ badge, canInquiries }: { badge: number; canInquiries: boolean 
                   type="button"
                   aria-label={add.label}
                   onClick={add.onClick}
-                  className="grid h-[52px] w-[60px] place-items-center border-2 border-ink bg-accent text-ink hover:bg-accent-400"
+                  className={cn(
+                    'grid h-[52px] w-[60px] place-items-center border-2 border-ink bg-accent text-ink hover:bg-accent-400',
+                    pressShadow,
+                  )}
                 >
                   <Plus aria-hidden size={26} />
                 </button>

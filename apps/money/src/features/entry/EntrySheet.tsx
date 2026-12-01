@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ApiError, api } from '@/api';
 import {
+  invalidateLedger,
   useCategories,
   useCreateTransaction,
   useDeleteTransaction,
@@ -33,9 +35,10 @@ import {
   inr,
   rupeesToPaise,
 } from '@atp/core';
-import { Button, Field, Input, Segmented, Select, Sheet, useToast, cn } from '@atp/ui';
+import { Button, Field, Input, Segmented, Select, Sheet, useFeedback, useToast, cn } from '@atp/ui';
 import { tooLarge } from '@/lib/image';
 import { useOnline } from '@/offline/hooks';
+import { outbox } from '@/offline/outbox';
 import type { QuickAddPrefill } from './QuickAddContext';
 
 const TYPE_OPTIONS = [
@@ -51,13 +54,19 @@ const MODE_OPTIONS = PAYMENT_MODES.map((m) => ({
 /** Select value for the clinic account (API: `partyMemberId: null`). */
 const CLINIC = 'clinic';
 
-type Props = { onClose: () => void } & (
+type Props = {
+  onClose: () => void;
+  /** A new entry reached the server: lists flash it as it lands. */
+  onSaved?: (id: string) => void;
+} & (
   | { mode: 'create'; prefill?: QuickAddPrefill; openedAt: number; entryKey: string }
   | { mode: 'edit'; txn: Transaction }
 );
 
 export function EntrySheet(props: Props) {
-  const { onClose } = props;
+  const { onClose, onSaved } = props;
+  const qc = useQueryClient();
+  const feedback = useFeedback();
   const editing = props.mode === 'edit' ? props.txn : null;
   const prefill = props.mode === 'create' ? props.prefill : undefined;
   const session = useAuthedSession();
@@ -169,11 +178,36 @@ export function EntrySheet(props: Props) {
       },
     });
     onClose();
-    if (result.status === 'queued')
-      toast(`Saved offline · ${inr(amountPaise)} · ${category!.name} · syncs when online`);
-    else if (result.receiptFailed)
-      toast(`Saved ${inr(amountPaise)} · receipt upload failed, add it from the entry`);
-    else toast(`Saved ${inr(amountPaise)} · ${category!.name} · ${secondsSince(props.openedAt)}s`);
+    feedback('save');
+    // Undo runs after this sheet has closed, so it uses the API and query client directly.
+    const what = `${inr(amountPaise)} · ${category!.name}`;
+    const entryKey = props.entryKey;
+    const undo = {
+      label: 'Undo',
+      onClick: () => {
+        const removed =
+          result.status === 'queued'
+            ? outbox.remove(entryKey)
+            : api.deleteTransaction(result.txn.id).then(() => invalidateLedger(qc));
+        removed.then(
+          () => toast(`Removed ${what}`),
+          (e: unknown) =>
+            toast(e instanceof Error ? e.message : 'Could not undo. Delete it from Entries.', {
+              danger: true,
+            }),
+        );
+      },
+    };
+    if (result.status === 'queued') {
+      toast(`Saved offline · ${what} · syncs when online`, { action: undo });
+      return;
+    }
+    onSaved?.(result.txn.id);
+    if (result.receiptFailed)
+      toast(`Saved ${inr(amountPaise)} · receipt upload failed, add it from the entry`, {
+        action: undo,
+      });
+    else toast(`Saved ${what} · ${secondsSince(props.openedAt)}s`, { action: undo });
   };
 
   const saveEdit = async (txn: Transaction) => {

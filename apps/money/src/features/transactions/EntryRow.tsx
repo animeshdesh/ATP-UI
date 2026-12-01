@@ -11,11 +11,13 @@ interface Props {
   onOpen?: () => void;
   /** Replaces the edit/locked marker, e.g. an outbox entry's sync state and actions. */
   status?: ReactNode;
+  /** Just saved from quick-add: drops in with a cyan flash (D-059). */
+  landed?: boolean;
 }
 
 const partyLabel = (t: Pick<Transaction, 'party'>) => t.party?.name ?? 'Clinic account';
 
-export function EntryRow({ txn, detailed, onOpen, status }: Props) {
+export function EntryRow({ txn, detailed, onOpen, status, landed }: Props) {
   const sub = [
     txn.categoryName,
     PAYMENT_MODE_LABEL[txn.paymentMode],
@@ -83,7 +85,7 @@ export function EntryRow({ txn, detailed, onOpen, status }: Props) {
     detailed ? 'py-3' : 'py-[11px]',
   );
   return (
-    <li>
+    <li className={landed ? 'animate-land motion-reduce:animate-none' : undefined}>
       {onOpen ? (
         <button
           type="button"

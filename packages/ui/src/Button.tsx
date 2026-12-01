@@ -15,12 +15,22 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children?: ReactNode;
 }
 
+/** Primary actions sit on a hard ink shadow and press into it (D-059); others dip 1px. */
+export const pressShadow =
+  'shadow-press transition-[transform,box-shadow,background-color] duration-(--dur-fast) enabled:active:translate-x-[3px] enabled:active:translate-y-[3px] enabled:active:shadow-none disabled:shadow-none';
+const pressDip = 'transition-transform duration-(--dur-fast) enabled:active:translate-y-px';
+
 const variants: Record<Variant, string> = {
-  primary:
+  primary: cn(
     'border-2 border-ink bg-accent text-ink font-extrabold hover:bg-accent-400 disabled:bg-neutral-200 disabled:hover:bg-neutral-200',
-  outline: 'border-2 border-ink bg-transparent text-ink font-semibold hover:bg-accent-100',
+    pressShadow,
+  ),
+  outline: cn(
+    'border-2 border-ink bg-transparent text-ink font-semibold hover:bg-accent-100',
+    pressDip,
+  ),
   link: 'border-0 bg-transparent px-0 text-accent-700 font-semibold hover:text-accent-800',
-  ghost: 'border-0 bg-transparent text-ink hover:bg-accent-100',
+  ghost: cn('border-0 bg-transparent text-ink hover:bg-accent-100', pressDip),
 };
 
 const sizes: Record<Size, string> = {

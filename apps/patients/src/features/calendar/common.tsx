@@ -112,7 +112,7 @@ export function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'min-h-11 border-2 px-3 text-sm font-semibold whitespace-nowrap',
+        'min-h-11 border-2 px-3 text-sm font-semibold whitespace-nowrap transition-transform duration-(--dur-fast) active:translate-y-px',
         active
           ? 'border-ink bg-accent font-extrabold text-ink'
           : muted
