@@ -25,7 +25,7 @@ Screens are built ahead of the contract on the in-memory mock (D-012); an F3 lev
 | F11   | Bills: issue, share, void; Settings → Billing; /verify                             | backend L17           | rebased on main; release pending     |
 | F12   | Packages on pay later, part payments (Collect any amount)                          | backend L18           | released 2026-11-03                  |
 | F13   | Feel: motion tokens, sound + haptics, press, rolling totals, landing row + Undo    | —                     | done (branch `interaction-pass`)     |
-| F14   | Play: swipes, calendar drag, ladders, view transitions, settlement beam, drawings  | F13                   | todo                                 |
+| F14   | Play: swipes, calendar drag, ladders, view transitions, settlement beam, drawings  | F13                   | done (branch `interaction-pass`)     |
 | F15   | Team + staff profiles (`/team`, `/team/:id`, My profile, photo)                    | backend L22, F11      | todo                                 |
 | F16   | Recognition + trends: streaks, badges, owner comparison, sparklines                | backend L23, L24      | todo                                 |
 
@@ -147,6 +147,19 @@ From the Interaction Pass proposal (artifact `EJXDJeEZC5jHLcksuECTjD`), all phas
 - [x] Quick-add: save sound/haptic, new row lands with a cyan flash, toast Undo (deletes the saved entry or drops the outbox item); `Toast` takes up to two actions and slides out — 2026-12-01
 - [ ] Sync the press shadow into the Claude Design project (needs `/design-login`)
 - Skipped: exit animations on `Sheet`/`Dialog`: callers unmount them, so an exit needs every call site changed; enter animations stay.
+
+## F14 — Play · `done` (D-059)
+
+- [x] `@atp/ui` `SwipeReveal` / `SwipeCommit` (motion drag; off without motion, so markup and tests are unchanged); release rules in `swipe.ts` — 2026-12-01
+- [x] Money entries: swipe left → Edit / Repeat today (quick-add prefilled, today's date; needs `finance.entry.create`) — 2026-12-01
+- [x] Agenda: swipe right → completion sheet (fee/payment needed, so not one gesture); swipe left or No-show → reasons on the card, one tap saves, Undo resets to confirmed — 2026-12-01
+- [x] Day/week grid: drag a confirmed appointment (mouse 4 px, touch 280 ms hold); ghost snaps to 15 min, red over clash / time off / past; optimistic `useMoveAppointment`, toast Undo + WhatsApp (`rescheduleMessage`); `slot_taken` / `outside_hours` roll back — 2026-12-01
+- [x] Press-drag across empty slots opens New appointment with that length — 2026-12-01
+- [x] `Ladder` + `useCelebrate` (square confetti, success sound, Celebrations pref): PlanCard (texts unchanged, Halfway tag, celebrates when sessions reach the plan while the profile is open), Recurring page + dashboard — 2026-12-01
+- [x] Patients list → profile: avatar and name carry over (React Router `viewTransition`, shared `view-transition-name`); back link too — 2026-12-01
+- [x] Settlement: partner balance beam (`SettlementBeam`, tilt with money to move, level + "Even" stamp) — 2026-12-01
+- [x] Empty-state drawings (`EmptyArt`, `EmptyState art`): Nothing booked, No new requests, patients list, notes, sessions, payments, entries filter, audit, settlement — 2026-12-01
+- [x] Tests: `drag.test.ts` (snap, column, clash, swipe rules), `grid-drag.test.tsx` (move + Undo, past refused), `agenda.test.tsx`, `beamLayout.test.ts`, Ladder — 2026-12-01
 
 ## F11 — Bills · `done` (backend L17, D-056)
 

@@ -200,3 +200,13 @@
     var(--color-neutral-100) 6px 12px
   );
 }
+
+/* View transitions (D-059): page crossfade at base speed, shared avatar/name glide. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-base);
+}
+::view-transition-group(*) {
+  animation-duration: var(--dur-slow);
+  animation-timing-function: var(--ease-glide);
+}

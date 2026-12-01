@@ -28,7 +28,7 @@ export function AuditPage() {
       ) : log.isError ? (
         <p className="text-sm text-danger-fg">Could not load the audit log.</p>
       ) : rows.length === 0 ? (
-        <EmptyState>No changes recorded yet.</EmptyState>
+        <EmptyState art="log">No changes recorded yet.</EmptyState>
       ) : (
         <ul className="m-0 flex list-none flex-col border-t-2 border-divider p-0">
           {rows.map((row) => {

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { ApiError, addDays, todayIso, useAuthedSession, useSession } from '@atp/core';
-import { Loading, Segmented, SwipeCommit, cn, useFeedback, useToast } from '@atp/ui';
+import { EmptyState, Loading, Segmented, SwipeCommit, cn, useFeedback, useToast } from '@atp/ui';
 import { useAllHours, useCalendar, useMoveAppointment, useSetStatus } from '@/api/queries';
 import { useBranch } from '@/app/branch';
 import { usePageHeader } from '@/app/header';
@@ -427,7 +427,7 @@ function Agenda({
     <>
       <div className="flex flex-col border-t-2 border-divider">
         {!dayAppts.length && !rows.some((r) => r.kind === 'free') && (
-          <div className="py-6 text-center text-sm text-neutral-700">Nothing booked.</div>
+          <EmptyState art="calendar">Nothing booked.</EmptyState>
         )}
         {rows.map((r, i) => {
           if (r.kind === 'now')

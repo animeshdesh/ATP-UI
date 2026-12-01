@@ -16,12 +16,14 @@ import {
   Avatar,
   Button,
   Dialog,
+  EmptyState,
   Field,
   Input,
   Ladder,
   Loading,
   Tag,
   cn,
+  motionAllowed,
   useCelebrate,
   useToast,
 } from '@atp/ui';
@@ -129,6 +131,7 @@ export function PatientProfile() {
     <div className="flex flex-col gap-4 lg:max-w-[880px]">
       <Link
         to="/patients"
+        viewTransition={motionAllowed()}
         className="-my-3 flex items-center gap-1 self-start py-3 text-sm font-semibold no-underline lg:my-0 lg:py-0"
       >
         <ChevronLeft aria-hidden size={16} />
@@ -136,9 +139,13 @@ export function PatientProfile() {
       </Link>
       <div className="flex flex-wrap items-center gap-3.5">
         <div className="mr-auto hidden items-center gap-3.5 lg:flex">
-          <Avatar initials={initialsOf(p.fullName)} filled size={40} />
+          <span className="flex-none" style={{ viewTransitionName: 'patient-avatar' }}>
+            <Avatar initials={initialsOf(p.fullName)} filled size={40} />
+          </span>
           <div>
-            <h2 className="text-[28px]">{p.fullName}</h2>
+            <h2 className="text-[28px]" style={{ viewTransitionName: 'patient-name' }}>
+              {p.fullName}
+            </h2>
             <div className="text-sm text-neutral-800">{meta}</div>
           </div>
         </div>
@@ -574,7 +581,7 @@ function Notes({ data, appointmentId }: { data: Profile; appointmentId: string |
       {notes.isPending ? (
         <Loading label="Loading notes" />
       ) : !notes.data?.length ? (
-        <div className="text-sm text-neutral-700">No notes yet.</div>
+        <EmptyState art="notes">No notes yet.</EmptyState>
       ) : (
         <div className="flex flex-col gap-2.5">
           {notes.data.map((n) => {
@@ -728,7 +735,7 @@ function Sessions({ data, onBook }: { data: Profile; onBook: () => void }) {
           {past.length ? (
             <div className="flex flex-col border-2 border-ink bg-white">{past.map(visitRow)}</div>
           ) : (
-            <div className="text-sm text-neutral-700">No sessions yet.</div>
+            <EmptyState art="calendar">No sessions yet.</EmptyState>
           )}
         </>
       )}
@@ -875,7 +882,7 @@ function Payments({ data }: { data: Profile }) {
           ))}
         </div>
       ) : (
-        <div className="text-sm text-neutral-700">No payments yet.</div>
+        <EmptyState art="payments">No payments yet.</EmptyState>
       )}
       {(sheet === 'pay' || sheet === 'dues') && (
         <RecordPaymentSheet

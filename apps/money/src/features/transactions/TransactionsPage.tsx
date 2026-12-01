@@ -166,7 +166,7 @@ export function TransactionsPage() {
           ))}
         </ul>
       ) : (
-        <EmptyState>No entries match these filters.</EmptyState>
+        <EmptyState art="search">No entries match these filters.</EmptyState>
       )}
       {list.hasNextPage && (
         <Button

@@ -6,7 +6,6 @@ import {
   CircleX,
   Copy,
   Ellipsis,
-  Inbox,
   Link as LinkIcon,
   MapPin,
   MessageCircle,
@@ -17,7 +16,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { Loading, cn, useToast } from '@atp/ui';
+import { EmptyArt, Loading, cn, useToast } from '@atp/ui';
 import { useInquiries, useInquiryCounts, usePatients, useUpdateInquiry } from '@/api/queries';
 import { useBranch } from '@/app/branch';
 import { usePageHeader } from '@/app/header';
@@ -144,9 +143,7 @@ function EmptyNew() {
   const toast = useToast();
   return (
     <div className="flex flex-col items-center gap-3 border-2 border-ink bg-white px-5 py-8 text-center">
-      <div className="grid size-14 place-items-center border-2 border-ink bg-accent-100">
-        <Inbox aria-hidden size={26} />
-      </div>
+      <EmptyArt kind="inbox" />
       <h3 className="text-xl">No new requests</h3>
       <div className="max-w-[340px] text-sm text-neutral-700">
         Share the booking link so patients can ask for a session from their phone.

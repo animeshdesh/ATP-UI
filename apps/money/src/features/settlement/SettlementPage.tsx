@@ -17,16 +17,18 @@ import {
   Avatar,
   Button,
   Dialog,
+  EmptyArt,
   Field,
   Input,
   Loading,
   Panel,
   SectionHeader,
   Select,
-  useToast,
   cn,
+  useToast,
 } from '@atp/ui';
 import type { PartyRef, SettlementPosition } from '@atp/core';
+import { SettlementBeam } from './SettlementBeam';
 
 const partyName = (p: PartyRef) => (p.kind === 'clinic' ? 'Clinic account' : p.name);
 const shortDate = (iso: string) => longDate(iso).replace(/^\w+, /, '');
@@ -97,8 +99,8 @@ export function SettlementPage() {
           </span>
         </div>
         {nothingOpen ? (
-          <div className="flex items-start gap-3 px-4 py-[18px]">
-            <Check aria-hidden size={22} className="flex-none text-accent-700" />
+          <div className="flex items-center gap-3 px-4 py-[18px]">
+            <EmptyArt kind={pos.lastSettlement ? 'even' : 'payments'} size={48} />
             <div>
               <div className="text-[15px] font-bold">
                 {pos.lastSettlement
@@ -157,6 +159,14 @@ export function SettlementPage() {
           title="Partners"
           aside={`Partner net ${inr(pos.partnerNetPaise)} · ${pos.shares.source === 'equal' ? 'equal shares' : 'saved shares'}`}
         />
+        {pos.partners.length > 1 && (
+          <div className="pt-3">
+            <SettlementBeam
+              partners={pos.partners}
+              toMovePaise={pos.transfers.reduce((n, t) => n + t.amountPaise, 0)}
+            />
+          </div>
+        )}
         {pos.partners.map((p) => {
           const label = p.balancePaise > 0 ? 'Owes' : p.balancePaise < 0 ? 'Is owed' : 'Balance';
           return (

@@ -1,8 +1,8 @@
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useState, type MouseEvent } from 'react';
 import { ChevronRight, Search, UserPlus } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { inr, useSession } from '@atp/core';
-import { Avatar, Button, Loading, Segmented } from '@atp/ui';
+import { Avatar, Button, EmptyArt, Loading, Segmented, motionAllowed } from '@atp/ui';
 import { usePatients } from '@/api/queries';
 import { usePageHeader } from '@/app/header';
 import type { PatientSummary } from '@/domain/types';
@@ -43,7 +43,18 @@ export function PatientsPage() {
       : undefined,
   });
 
-  const open = (p: PatientSummary) => navigate(`/patients/${p.id}`);
+  // The tapped row's avatar and name carry over into the profile header (View Transitions, D-059).
+  const open = (p: PatientSummary, e?: MouseEvent<HTMLElement>) => {
+    const smooth = motionAllowed();
+    if (smooth && e) {
+      const row = e.currentTarget;
+      const av = row.querySelector<HTMLElement>('[data-vt="avatar"]');
+      const name = row.querySelector<HTMLElement>('[data-vt="name"]');
+      if (av) av.style.viewTransitionName = 'patient-avatar';
+      if (name) name.style.viewTransitionName = 'patient-name';
+    }
+    void navigate(`/patients/${p.id}`, { viewTransition: smooth });
+  };
   const last = (p: PatientSummary) =>
     p.lastVisit ? relativeDay(dateOf(p.lastVisit)) : 'No visits yet';
 
@@ -78,6 +89,7 @@ export function PatientsPage() {
           <Loading variant="rows" label="Loading patients" />
         ) : !rows.length ? (
           <div className="flex flex-col items-start gap-3 py-4 text-sm text-neutral-700">
+            <EmptyArt kind={pendingOnly ? 'even' : query ? 'search' : 'people'} />
             {pendingOnly
               ? 'Nobody owes anything.'
               : query
@@ -96,13 +108,17 @@ export function PatientsPage() {
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => open(p)}
+                  onClick={(e) => open(p, e)}
                   className="flex items-center gap-3 border-0 border-b border-rule bg-white px-3.5 py-3 text-left text-ink last:border-b-0 hover:bg-accent-100"
                 >
-                  <Avatar initials={initialsOf(p.fullName)} size={40} />
+                  <span data-vt="avatar" className="flex-none">
+                    <Avatar initials={initialsOf(p.fullName)} size={40} />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="truncate font-bold">{p.fullName}</span>
+                      <span data-vt="name" className="truncate font-bold">
+                        {p.fullName}
+                      </span>
                       {pkgLeft(p) && (
                         <span className="border border-ink bg-accent-100 px-1.5 text-[11px] font-bold whitespace-nowrap">
                           {pkgLeft(p)}
@@ -150,14 +166,18 @@ export function PatientsPage() {
                 {rows.map((p) => (
                   <tr
                     key={p.id}
-                    onClick={() => open(p)}
+                    onClick={(e) => open(p, e)}
                     className="cursor-pointer border-b border-rule last:border-b-0 hover:bg-canvas"
                   >
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <Avatar initials={initialsOf(p.fullName)} size={34} />
+                        <span data-vt="avatar" className="flex-none">
+                          <Avatar initials={initialsOf(p.fullName)} size={34} />
+                        </span>
                         <div className="min-w-0">
-                          <div className="font-bold">{p.fullName}</div>
+                          <div data-vt="name" className="font-bold">
+                            {p.fullName}
+                          </div>
                           <div className="truncate text-xs text-neutral-700">
                             {[p.age && `${p.age} y`, p.chiefComplaint].filter(Boolean).join(' · ')}
                           </div>

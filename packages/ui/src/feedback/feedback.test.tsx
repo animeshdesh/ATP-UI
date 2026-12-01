@@ -171,3 +171,16 @@ describe('toast actions', () => {
     expect(screen.getByText('Move undone')).toBeInTheDocument();
   });
 });
+
+describe('Ladder', () => {
+  it('draws one square per step with the summary for screen readers', async () => {
+    const { Ladder } = await import('../Ladder');
+    const { container } = render(<Ladder total={8} done={3} label="3 of 8 sessions done" />);
+    expect(screen.getByRole('img', { name: '3 of 8 sessions done' })).toBeInTheDocument();
+    const squares = container.querySelectorAll('[role="img"] > span');
+    expect(squares).toHaveLength(8);
+    // Done squares show a check; the rest show their number.
+    expect(squares[2]!.textContent).toBe('');
+    expect(squares[3]!.textContent).toBe('4');
+  });
+});

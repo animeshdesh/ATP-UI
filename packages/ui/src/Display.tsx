@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { cn } from './cn';
+import { EmptyArt, type EmptyArtKind } from './EmptyArt';
 import { useMotionOK } from './feedback/prefs';
 
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -182,8 +183,15 @@ export function Note({ children }: { children: ReactNode }) {
   return <p className="m-0 text-xs text-neutral-700">{children}</p>;
 }
 
-export function EmptyState({ children }: { children: ReactNode }) {
-  return <div className="py-7 text-sm text-neutral-700">{children}</div>;
+/** Empty list message, with an ink drawing when `art` is given (D-059). */
+export function EmptyState({ children, art }: { children: ReactNode; art?: EmptyArtKind }) {
+  if (!art) return <div className="py-7 text-sm text-neutral-700">{children}</div>;
+  return (
+    <div className="flex flex-col items-center gap-2.5 py-7 text-center text-sm text-neutral-700">
+      <EmptyArt kind={art} />
+      <div>{children}</div>
+    </div>
+  );
 }
 
 const LINE_WIDTHS = [
