@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CircleAlert, Search, TriangleAlert, UserPlus } from 'lucide-react';
+import { Check, CircleAlert, History, Search, TriangleAlert, UserPlus } from 'lucide-react';
 import { ApiError, todayIso, useAuthedSession, useSession } from '@atp/core';
 import { Avatar, Button, Sheet, useToast } from '@atp/ui';
 import {
@@ -14,7 +14,16 @@ import {
 import { useBranch } from '@/app/branch';
 import type { Appointment, PatientSummary } from '@/domain/types';
 import { formatPhone, initialsOf, samePhone, toE164, waLink } from '@/lib/contact';
-import { dateOf, dayLabel, hm, minutesOf, timeRange, toMinutes, weekdayOf } from '@/lib/time';
+import {
+  dateOf,
+  dayLabel,
+  hm,
+  minutesOf,
+  nowMinutes,
+  timeRange,
+  toMinutes,
+  weekdayOf,
+} from '@/lib/time';
 import { Kicker, confirmMessage, useTherapistMap, whenLabel } from './common';
 import { SlotPicker, endOf, startOf, type PickerValue } from './SlotPicker';
 
@@ -79,10 +88,13 @@ export function AppointmentSheet({
   prefill,
   editing,
   onClose,
+  onMarkDone,
 }: {
   prefill: NewPrefill;
   editing: Appointment | null;
   onClose: () => void;
+  /** Opens "mark completed" for a visit just recorded in the past. */
+  onMarkDone?: (a: Appointment) => void;
 }) {
   const session = useAuthedSession();
   const toast = useToast();
@@ -139,6 +151,10 @@ export function AppointmentSheet({
   const start = startOf(value);
   const end = endOf(value);
   const check = useTimeCheck(value, editing?.id);
+  // A visit that already happened: recorded now, marked done afterwards.
+  const past =
+    !!start &&
+    (value.date < todayIso() || (value.date === todayIso() && minutesOf(start) < nowMinutes()));
   const patientOk = !!chosen || (!!newP && !!newP.name.trim() && !!toE164(newP.phone) && !dup);
   const ok = patientOk && !!start && !!therapistId && !check.clash && (!check.outside || override);
   const busy = create.isPending || update.isPending || createPatient.isPending;
@@ -192,13 +208,18 @@ export function AppointmentSheet({
             })
           ).id;
         const a = await create.mutateAsync({ ...body, patientId: pid, source: 'phone' });
-        toast(`Booked ${a.patientName} · ${whenLabel(a.startsAt)} with ${tName}`, {
-          action: {
-            label: 'WhatsApp',
-            onClick: () =>
-              window.open(waLink(a.patientPhone, confirmMessage(a, branch, tName)), '_blank'),
-          },
-        });
+        if (past)
+          toast(`Added past visit: ${a.patientName} · ${whenLabel(a.startsAt)} with ${tName}`, {
+            ...(onMarkDone && { action: { label: 'Mark done', onClick: () => onMarkDone(a) } }),
+          });
+        else
+          toast(`Booked ${a.patientName} · ${whenLabel(a.startsAt)} with ${tName}`, {
+            action: {
+              label: 'WhatsApp',
+              onClick: () =>
+                window.open(waLink(a.patientPhone, confirmMessage(a, branch, tName)), '_blank'),
+            },
+          });
       }
       onClose();
     } catch (e) {
@@ -345,8 +366,14 @@ export function AppointmentSheet({
         </div>
       )}
 
-      <SlotPicker value={value} onChange={patch} allowManual therapistIds={bookable} />
+      <SlotPicker value={value} onChange={patch} allowManual allowPast therapistIds={bookable} />
 
+      {past && !check.clash && (
+        <div className="flex items-center gap-1.5 text-[13px] font-semibold text-neutral-700">
+          <History aria-hidden size={14} />
+          This time has passed. It is saved as a past visit; mark it done after saving.
+        </div>
+      )}
       {check.clash && (
         <div
           role="alert"

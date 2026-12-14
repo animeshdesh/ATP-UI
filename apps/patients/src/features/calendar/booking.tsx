@@ -47,6 +47,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
           prefill={open.kind === 'new' ? open.prefill : {}}
           editing={open.kind === 'edit' ? open.appointment : null}
           onClose={close}
+          onMarkDone={(a) => show({ kind: 'detail', appointment: a, mode: 'complete' })}
         />
       )}
       {open?.kind === 'detail' && (

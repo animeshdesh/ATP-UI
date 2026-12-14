@@ -102,7 +102,7 @@ export function CalendarPage() {
     action: {
       label: 'New appointment',
       icon: Plus,
-      onClick: () => booking.openNew({ date: date < today ? today : date }),
+      onClick: () => booking.openNew({ date }),
     },
   });
 

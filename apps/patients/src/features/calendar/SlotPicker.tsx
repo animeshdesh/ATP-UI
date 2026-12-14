@@ -70,6 +70,7 @@ export function SlotPicker({
   allowManual,
   preferred,
   therapistIds,
+  allowPast,
 }: {
   value: PickerValue;
   onChange: (patch: Partial<PickerValue>) => void;
@@ -77,6 +78,8 @@ export function SlotPicker({
   preferred?: PreferredSlot | null;
   /** Therapists the user may book for (own scope → just themselves). */
   therapistIds: string[];
+  /** Past dates can be picked (recording a visit after the fact); the time is typed. */
+  allowPast?: boolean;
 }) {
   const { active: branches } = useBranch();
   const therapists = useTherapistMap();
@@ -85,7 +88,10 @@ export function SlotPicker({
   const [more, setMore] = useState(false);
   const [pickDate, setPickDate] = useState(false);
   const today = todayIso();
+  const yesterday = addDays(today, -1);
   const days = Array.from({ length: 6 }, (_, i) => addDays(today, i));
+  if (allowPast) days.unshift(yesterday);
+  const past = value.date < today;
 
   const reset = { slot: null, manual: '' };
   const counts = useQueries({
@@ -198,7 +204,9 @@ export function SlotPicker({
               <span className="text-[11px] font-semibold">
                 {d === today
                   ? 'Today'
-                  : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekdayOf(d)]}
+                  : d === yesterday
+                    ? 'Yesterday'
+                    : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekdayOf(d)]}
               </span>
               <span className="text-sm font-extrabold tabular">{dayMonth(d)}</span>
             </button>
@@ -220,7 +228,7 @@ export function SlotPicker({
           <input
             type="date"
             aria-label="Date"
-            min={today}
+            min={allowPast ? undefined : today}
             value={value.date}
             onChange={(e) => e.target.value && onChange({ date: e.target.value, ...reset })}
             className="min-h-11 rounded-none border-2 border-ink bg-white px-3 text-base lg:text-[15px]"
@@ -230,10 +238,14 @@ export function SlotPicker({
 
       <div className="flex flex-col gap-1.5">
         <Kicker>
-          Free times · {tShort} at {branch?.name ?? 'branch'}
-          {pref && ` · ${SLOT_LABEL[pref]} preferred`}
+          {past ? 'Time' : `Free times · ${tShort} at ${branch?.name ?? 'branch'}`}
+          {!past && pref && ` · ${SLOT_LABEL[pref]} preferred`}
         </Kicker>
-        {isPending ? (
+        {past ? (
+          <div className="text-[13px] text-neutral-700">
+            Past day: type the time the visit happened.
+          </div>
+        ) : isPending ? (
           <div className="text-[13px] text-neutral-700">Finding free times…</div>
         ) : free.length ? (
           <div className="grid grid-cols-4 gap-1.5">
@@ -262,7 +274,7 @@ export function SlotPicker({
             Try another therapist or day.
           </div>
         )}
-        {free.length > 8 && !more && (
+        {!past && free.length > 8 && !more && (
           <button
             type="button"
             onClick={() => setMore(true)}

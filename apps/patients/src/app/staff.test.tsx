@@ -70,6 +70,32 @@ describe('patients app (staff)', () => {
     expect(await screen.findByText(/Booked Kavita Nair · Wed 28 Oct, 14:00/)).toBeInTheDocument();
   });
 
+  it('records a past visit and marks it done', async () => {
+    await signInAs('owner');
+    const { user } = renderApp('/patients');
+    await user.click((await screen.findAllByText('Kavita Nair'))[0]!);
+    await user.click(await screen.findByRole('button', { name: /^Book$/ }));
+    const sheet = await dialog('New appointment');
+
+    // Yesterday (Tue): no free-time chips, the time is typed.
+    await user.click(within(sheet).getByRole('button', { name: /Yesterday/ }));
+    expect(within(sheet).getByText(/Past day: type the time/)).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: /Dr\. Anjali/ }));
+    fireEvent.change(within(sheet).getByLabelText('Or type a time'), {
+      target: { value: '07:00' },
+    });
+    expect(await within(sheet).findByText(/This time has passed/)).toBeInTheDocument();
+    await user.click(await within(sheet).findByRole('button', { name: 'Book anyway' }));
+    await user.click(within(sheet).getByRole('button', { name: /^Save · Tue 07:00/ }));
+
+    expect(
+      await screen.findByText(/Added past visit: Kavita Nair · Tue 27 Oct, 07:00/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mark done' }));
+    const done = await dialog('Appointment');
+    expect(within(done).getByRole('button', { name: 'Mark completed' })).toBeInTheDocument();
+  });
+
   it('completes a session using the package and records the payment', async () => {
     await signInAs('owner');
     const { user } = renderApp('/patients');
